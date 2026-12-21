@@ -52,3 +52,10 @@ scripts/
 .env
 .env.*
 !.env.example
+
+# Habilidades escolares são servidas pelo Supabase, não pela imagem.
+data/school_skills_*.csv
+data/school_skills_*.json
+
+# Modelos em avaliação nunca entram no contexto de produção.
+models_staging*/

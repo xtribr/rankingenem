@@ -1,0 +1,20 @@
+{
+  "prediction_year": 2026,
+  "results_year": 2025,
+  "sha256": {
+    "data/conteudos_tri_gliner.csv": "4978124ec169b3a7971e572aa9e0f0b7bd2656df3aa5716b940984f1e52ec5bd",
+    "data/enem_2018_2025_completo.csv": "bb2b93b381e8f7da9beb0e9dadd44596ca85cbdf543f1debe20dc34238301feb",
+    "data/habilidades_2024.csv": "55aff8bb778af38e0147ef5c7921eb1e6cfb24ebd8197c6df1c9f432436431da",
+    "data/habilidades_2025.csv": "61446842b2c2d3112b4b81425f2ae2cde925201bc4c39df1cb5cf87eff54321d",
+    "data/predictions_2026.json": "8e093466ff9a91026006dc6a738273ee6629bfd86234d49ca6ed3e2e31581d19",
+    "data/redacao_2025_analysis.json": "981f2359d3a064438dcc4292590dbf250071175600cbd8a45123eceaab3a4abd",
+    "models/clustering_model.joblib": "f363c6528ff8875447effdadc71dc4d3d7c48befac72d9bca200e329ada931f9",
+    "models/prediction_audit_report.json": "fe71d2c0e7444068decc33a1870ac4e314d009a0985b35faa00d139f11b5c527",
+    "models/prediction_ch.joblib": "098f09acaa16b9a94ca0e7b6d58aa0bf1307e93ed7c8a82b564d1999ed6c8a81",
+    "models/prediction_cn.joblib": "a3c3d9c49f70c4ab31ca38ed184d3bcff5cd0e563da988212faf4ff9eb3cbba3",
+    "models/prediction_lc.joblib": "dd8dd9ca015761b3d0261493cdd58a644012c97f45cc63cb883249f891577c8a",
+    "models/prediction_media.joblib": "3c3e0152d30a45c280d2a8c6e562d4dceb78c08942561e07a5e7903d9aeea5a7",
+    "models/prediction_mt.joblib": "15d603a2b0e893d03de5283f23742c1490cb32c6640b78842fc69da4f5458dea",
+    "models/prediction_redacao.joblib": "0f46ce638299256d7e5bb431af0d95146fd2280feba5940c78faf0c648d1c65e"
+  }
+}
