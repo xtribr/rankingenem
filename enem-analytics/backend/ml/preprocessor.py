@@ -90,9 +90,9 @@ class ENEMPreprocessor:
 
         usage = {
             "enem_results": True,
-            "national_skills": True,
+            "national_skills": False,
             "school_skills": False,
-            "tri_content": True,
+            "tri_content": False,
         }
         provenance: Dict[str, Dict[str, Any]] = {}
         for source_name, path in self.source_files.items():
@@ -603,7 +603,7 @@ class ENEMPreprocessor:
                     features[f'percentile_rank_{col_short}'] = 50
 
                 # Consecutive years above national mean
-                national_mean = self.df[col].mean()
+                national_mean = self.df.loc[self.df['ano'] <= school_df['ano'].max(), col].mean()
                 consecutive_above = 0
                 for v in reversed(values):
                     if v > national_mean:
@@ -630,56 +630,17 @@ class ENEMPreprocessor:
         min_years: int,
         target_years: List[int],
     ) -> pd.DataFrame:
-        """Constrói as features (independentes do target) UMA vez, guardando o valor-alvo
-        de cada área em colunas _tv_<col>. As 6 create_*_features só usam o historico da
-        escola (train_df), nao o target — entao a base e identica para os 6 targets."""
-        rows = []
+        from .temporal_features import training_pairs
+        return training_pairs(self.df, min_years, target_years)
 
-        # Pré-agrupa por escola UMA vez (lookup O(1)). Antes, cada iteração fazia
-        # self.df[self.df['codigo_inep']==cod] — um scan O(N) do df inteiro por escola/ano,
-        # tornando o loop ~quadrático (~23k escolas × 6 anos × 143k linhas).
-        by_school = {cod: g for cod, g in self.df.groupby('codigo_inep', sort=False)}
-
-        for target_year in target_years:
-            target_year_df = self.df[self.df['ano'] == target_year]
-            schools_with_target = target_year_df['codigo_inep'].unique()
-            total_schools = max(len(schools_with_target), 1)
-
-            for codigo_inep in schools_with_target:
-                school_df = by_school[codigo_inep]
-                target_row = school_df[school_df['ano'] == target_year].iloc[0]
-
-                # Create features from data BEFORE target year
-                train_df = school_df[school_df['ano'] < target_year]
-                if len(train_df) < min_years - 1:
-                    continue
-
-                ranking_brasil = target_row.get('ranking_brasil')
-                rank_percent = (
-                    float(ranking_brasil) / total_schools
-                    if pd.notna(ranking_brasil) and total_schools
-                    else np.nan
-                )
-
-                features = {
-                    'codigo_inep': codigo_inep,
-                    '_target_year': target_year,
-                    '_ranking_brasil': float(ranking_brasil) if pd.notna(ranking_brasil) else np.nan,
-                    '_rank_percent': rank_percent,
-                }
-                for col in self.TARGET_COLS:
-                    val = target_row.get(col)
-                    features['_tv_' + col] = float(val) if pd.notna(val) else np.nan
-                features.update(self.create_lagged_features(train_df))
-                features.update(self.create_trend_features(train_df))
-                features.update(self.create_school_features(train_df))
-                features.update(self.create_bayesian_consistency_features(train_df))
-                features.update(self.create_tri_based_features(train_df))
-                features.update(self.create_skill_gap_features(train_df))
-
-                rows.append(features)
-
-        return pd.DataFrame(rows)
+    def temporal_snapshot(self, codigo_inep: str):
+        from .temporal_features import snapshots
+        if not hasattr(self, '_latest_snapshots'):
+            values = snapshots(self.df)
+            self._latest_snapshots = values.loc[values.ano.eq(self.df.ano.max())].drop(columns='ano').set_index('codigo_inep')
+        if codigo_inep not in self._latest_snapshots.index:
+            return None
+        return self._latest_snapshots.loc[codigo_inep].to_dict()
 
     def prepare_training_dataset(
         self,
@@ -709,7 +670,7 @@ class ENEMPreprocessor:
             return base
 
         tv_col = '_tv_' + target_col
-        out = base[base[tv_col].notna()].copy()
+        out = base[base[tv_col].notna() & base[target_col + '_lag1'].notna()].copy()
         out['_target_value'] = out[tv_col]
         return out.drop(columns=[c for c in out.columns if c.startswith('_tv_')])
 

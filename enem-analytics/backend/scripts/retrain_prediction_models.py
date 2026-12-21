@@ -12,6 +12,7 @@ sys.path.insert(0, str(BACKEND_ROOT))
 
 from ml.prediction_model import AUDIT_REPORT_NAME, ENEMPredictionModel, TARGETS
 from ml.preprocessor import ENEMPreprocessor
+from scripts.validate_prediction_holdout import validate_holdout
 
 
 def gates_pass(metrics: dict) -> bool:
@@ -44,7 +45,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--model-dir",
         type=Path,
-        default=BACKEND_ROOT / "models",
+        default=BACKEND_ROOT / "models_staging",
         help="Diretorio onde os modelos serao treinados.",
     )
     parser.add_argument(
@@ -85,6 +86,10 @@ def main() -> int:
         print("\nFontes validadas; nenhum modelo foi treinado ou alterado.")
         return 0
 
+    if args.promote_to and args.allow_source_year_mismatch:
+        raise ValueError('Não promover com validação de fontes desativada')
+    if args.model_dir.resolve() == (BACKEND_ROOT / 'models').resolve():
+        raise ValueError('Treine em staging, nunca diretamente no diretório ativo')
     model = ENEMPredictionModel(model_dir=args.model_dir)
     model.preprocessor = preprocessor
     metrics = model.train_all(
@@ -102,14 +107,16 @@ def main() -> int:
         )
 
     passed = gates_pass(metrics)
-    if args.require_gates and not passed:
+    if passed and (args.require_gates or args.promote_to):
+        results = validate_holdout(preprocessor, model)
+        (args.model_dir / 'holdout.json').write_text(
+            json.dumps(results, indent=2, allow_nan=False), encoding='utf-8')
+        passed = len(results) == len(TARGETS) and all(not r['review'] for r in results)
+    if (args.require_gates or args.promote_to) and not passed:
         print("\nModelos mantidos em staging; promocao bloqueada pelos gates.")
         return 2
 
     if args.promote_to:
-        if args.require_gates and not passed:
-            print("\nPromocao nao executada porque os gates falharam.")
-            return 2
         promote_artifacts(args.model_dir, args.promote_to)
         print(f"\nArtefatos promovidos para: {args.promote_to}")
 

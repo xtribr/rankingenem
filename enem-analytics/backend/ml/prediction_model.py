@@ -13,7 +13,6 @@ import numpy as np
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
-from sklearn.model_selection import train_test_split
 
 try:
     from xgboost import XGBRegressor
@@ -30,6 +29,7 @@ from .prediction_quality import (
     build_snapshot_from_school_history,
 )
 from .preprocessor import ENEMPreprocessor
+from .temporal_features import VERSION as MODEL_VERSION
 
 TARGETS = [
     "nota_cn",
@@ -39,7 +39,6 @@ TARGETS = [
     "nota_redacao",
     "nota_media",
 ]
-MODEL_VERSION = "soft-cal-v1"
 AUDIT_REPORT_NAME = "prediction_audit_report.json"
 BACKTEST_TRAIN_SAMPLE_CAP = 10000
 BACKTEST_TEST_SAMPLE_CAP = 3000
@@ -132,7 +131,7 @@ class ENEMPredictionModel:
     def _build_public_metrics(
         self,
         backtest_summary: Dict[str, Any],
-        random_split_metrics: Dict[str, float],
+        holdout_metrics: Dict[str, float],
     ) -> Dict[str, Optional[float]]:
         calibrated = backtest_summary.get("summary", {}).get("calibrated", {})
         if calibrated:
@@ -143,9 +142,9 @@ class ENEMPredictionModel:
                 "bias": calibrated.get("bias"),
             }
         return {
-            "rmse": random_split_metrics.get("test_rmse"),
-            "mae": random_split_metrics.get("test_mae"),
-            "r2": random_split_metrics.get("test_r2"),
+            "rmse": holdout_metrics.get("test_rmse"),
+            "mae": holdout_metrics.get("test_mae"),
+            "r2": holdout_metrics.get("test_r2"),
             "bias": None,
         }
 
@@ -339,7 +338,10 @@ class ENEMPredictionModel:
 
             fold_model.fit(X_train, y_train)
             raw_predictions = pd.Series(fold_model.predict(X_test), index=test_df.index, dtype=float)
-            raw_rmse = float(np.sqrt(mean_squared_error(y_test, raw_predictions)))
+            # Não usar os rótulos do próprio fold para definir a largura do intervalo.
+            previous_errors = [r['actual'] - r['raw_score'] for r in records]
+            raw_rmse = (float(np.sqrt(np.mean(np.square(previous_errors)))) if previous_errors
+                        else float(np.sqrt(mean_squared_error(y_train, fold_model.predict(X_train)))))
 
             fold_records: List[Dict[str, Any]] = []
             for row_index, row in test_df.iterrows():
@@ -377,6 +379,7 @@ class ENEMPredictionModel:
                     "train_samples": int(len(train_df)),
                     "test_samples": int(len(test_df)),
                     "raw": self._metric_bundle(y_test.reset_index(drop=True), raw_predictions.reset_index(drop=True)),
+                    "persistence": self._metric_bundle(fold_frame["actual"], fold_frame["current_score"]),
                     "calibrated": self._metric_bundle(fold_frame["actual"], fold_frame["display_score"]),
                     "top_10_pct": self._segment_report(fold_frame[fold_frame["rank_percent"] <= 0.10]),
                 }
@@ -394,6 +397,7 @@ class ENEMPredictionModel:
                 deciles[str(decile)] = self._segment_report(ranked[ranked["ranking_decil"] == decile])
 
         summary = {
+            "persistence": self._metric_bundle(backtest_df["actual"], backtest_df["current_score"]),
             "raw": self._metric_bundle(backtest_df["actual"], backtest_df["raw_score"]),
             "calibrated": self._metric_bundle(backtest_df["actual"], backtest_df["display_score"]),
         }
@@ -431,10 +435,7 @@ class ENEMPredictionModel:
         area_key = self._target_short(target)
         rows: List[Dict[str, Any]] = []
         for _, row in current_df.iterrows():
-            try:
-                prediction = self.predict(str(row["codigo_inep"]), target)
-            except Exception:
-                continue
+            prediction = self.predict(str(row["codigo_inep"]), target)
 
             rows.append(
                 {
@@ -492,6 +493,7 @@ class ENEMPredictionModel:
             artifact = self.model_artifacts.get(target, {})
             metadata = artifact.get("metadata", {})
             report["targets"][target_short] = {
+                "holdout_year": metadata.get("holdout_year"),
                 "metrics": {
                     "training_samples": metrics.get("training_samples"),
                     "train_samples": metrics.get("train_samples"),
@@ -532,7 +534,11 @@ class ENEMPredictionModel:
         X = dataset[feature_cols]
         y = dataset["_target_value"]
 
-        X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+        holdout = dataset['_target_year'].eq(dataset['_target_year'].max())
+        if holdout.all():
+            raise ValueError('Avaliação temporal exige ao menos duas edições alvo')
+        X_train, X_test = X.loc[~holdout], X.loc[holdout]
+        y_train, y_test = y.loc[~holdout], y.loc[holdout]
 
         model = self._get_model()
         model.fit(X_train, y_train)
@@ -540,7 +546,7 @@ class ENEMPredictionModel:
         y_pred_train = model.predict(X_train)
         y_pred_test = model.predict(X_test)
 
-        random_split_metrics: Dict[str, Any] = {
+        holdout_metrics: Dict[str, Any] = {
             "target": target,
             "training_samples": int(len(dataset)),
             "train_samples": int(len(X_train)),
@@ -557,15 +563,17 @@ class ENEMPredictionModel:
             importance = pd.DataFrame(
                 {"feature": feature_cols, "importance": model.feature_importances_}
             ).sort_values("importance", ascending=False)
-            random_split_metrics["feature_importance"] = importance.head(15).to_dict("records")
-
-        self.models[target] = model
-        self.feature_names_by_target[target] = feature_cols
+            holdout_metrics["feature_importance"] = importance.head(15).to_dict("records")
 
         backtest_summary = self.run_temporal_backtest(target, preprocessor=preprocessor, dataset=dataset)
-        public_metrics = self._build_public_metrics(backtest_summary, random_split_metrics)
+        public_metrics = self._build_public_metrics(backtest_summary, holdout_metrics)
 
+        # O artefato final usa todos os anos já observados, só após a avaliação.
+        model = self._get_model().fit(X, y)
+        self.models[target] = model
+        self.feature_names_by_target[target] = feature_cols
         metadata: Dict[str, Any] = {
+            "holdout_year": int(dataset['_target_year'].max()),
             "algorithm": model.__class__.__name__,
             "model_version": MODEL_VERSION,
             "trained_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
@@ -581,7 +589,7 @@ class ENEMPredictionModel:
         artifact = {
             "model": model,
             "feature_names": feature_cols,
-            "metrics": random_split_metrics,
+            "metrics": holdout_metrics,
             "metadata": metadata,
         }
         self.model_artifacts[target] = artifact
@@ -595,7 +603,7 @@ class ENEMPredictionModel:
         print(f"Model saved to {artifact_path}")
 
         return {
-            **random_split_metrics,
+            **holdout_metrics,
             "public_metrics": public_metrics,
             "metadata": metadata,
         }
@@ -657,7 +665,11 @@ class ENEMPredictionModel:
 
         preprocessor = self._ensure_preprocessor()
         self._ensure_model_promoted_for_current_data(target, preprocessor)
-        features = preprocessor.prepare_features_for_school(codigo_inep)
+        temporal = self.model_artifacts[target].get('metadata', {}).get('model_version') == MODEL_VERSION
+        features = (preprocessor.temporal_snapshot(codigo_inep) if temporal else
+                    preprocessor.prepare_features_for_school(codigo_inep))
+        if temporal and (features is None or pd.isna(features.get(f'{target}_lag1'))):
+            raise ValueError('Escola sem nota na edição de origem da projeção')
         if features is None:
             raise ValueError(f"School {codigo_inep} not found")
 
@@ -677,8 +689,11 @@ class ENEMPredictionModel:
         }
 
         area_key = self._target_short(target)
-        school_df = preprocessor.df[preprocessor.df["codigo_inep"] == codigo_inep].copy()
-        snapshot = build_snapshot_from_school_history(preprocessor, school_df, area_key)
+        if temporal:
+            snapshot = build_snapshot_from_feature_row(features, area_key)
+        else:
+            school_df = preprocessor.df[preprocessor.df["codigo_inep"] == codigo_inep].copy()
+            snapshot = build_snapshot_from_school_history(preprocessor, school_df, area_key)
         presentation = apply_prediction_guardrails(
             area_key=area_key,
             raw_score=raw_score,

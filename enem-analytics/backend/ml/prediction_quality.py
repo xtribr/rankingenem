@@ -135,7 +135,8 @@ def build_snapshot_from_school_history(preprocessor, school_df: pd.DataFrame, ar
     ][score_col].astype(float)
     percentile_rank = float((year_scores < current_score).mean() * 100) if len(year_scores) else 50.0
 
-    national_mean = float(preprocessor.df[score_col].dropna().astype(float).mean()) if preprocessor.df[score_col].notna().any() else historical_mean
+    prior = preprocessor.df.loc[preprocessor.df['ano'] <= school_df['ano'].max(), score_col].dropna()
+    national_mean = float(prior.mean()) if len(prior) else historical_mean
     consecutive_above_mean = _compute_consecutive_above_mean(values, national_mean)
 
     corridor_low = historical_min - std
