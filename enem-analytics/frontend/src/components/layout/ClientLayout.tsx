@@ -85,6 +85,17 @@ function AdminLayoutShell({
   collapsed: boolean;
 }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const opener = document.activeElement as HTMLElement | null;
+    const media = window.matchMedia('(min-width:768px)');
+    const close = () => setMobileNavOpen(false);
+    const escape = (e:KeyboardEvent) => {if(e.key==='Escape') close();};
+    document.querySelector<HTMLButtonElement>('aside button')?.focus();
+    media.addEventListener('change',close);
+    window.addEventListener('keydown',escape);
+    return () => {media.removeEventListener('change',close);window.removeEventListener('keydown',escape);opener?.focus();};
+  },[mobileNavOpen]);
 
   return (
     <div className="flex bg-slate-50 min-h-screen">
@@ -98,7 +109,7 @@ function AdminLayoutShell({
         />
       )}
 
-      <main
+      <main inert={mobileNavOpen}
         className={`flex-1 min-w-0 min-h-screen transition-all duration-300 ease-in-out ml-0 ${
           collapsed ? 'md:ml-16' : 'md:ml-56'
         }`}
@@ -107,15 +118,15 @@ function AdminLayoutShell({
           <button
             onClick={() => setMobileNavOpen(true)}
             className="p-2 -ml-2 rounded-lg text-gray-700 hover:bg-gray-100 transition-colors"
-            aria-label="Abrir menu"
+            aria-label="Abrir menu" aria-expanded={mobileNavOpen}
           >
             <Menu className="h-5 w-5" />
           </button>
           <div className="flex items-center gap-2">
-            <div className="h-8 w-8 bg-gradient-to-br from-sky-400 to-orange-500 rounded-lg flex items-center justify-center p-1">
+            <div className="h-8 w-8 bg-white rounded-lg flex items-center justify-center p-1">
               <Image src="/logo-xtri.png" alt="X-TRI" width={24} height={24} />
             </div>
-            <span className="font-bold text-gray-900">X-TRI Analytics</span>
+            <span className="font-bold text-gray-900">Ranking ENEM · XTRI</span>
           </div>
         </header>
 
@@ -217,13 +228,13 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         {/* Minimal Header for School Users */}
         <header className="bg-white border-b border-gray-200 sticky top-0 z-40">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center justify-between gap-3 h-16">
+            <div className="flex items-center justify-between gap-1 sm:gap-3 h-16">
               {/* Logo and School Name */}
               <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
-                <div className="h-10 w-10 bg-gradient-to-br from-sky-400 to-orange-500 rounded-xl flex items-center justify-center p-1 flex-shrink-0">
+                <Link href={user?.codigo_inep ? `/schools/${user.codigo_inep}` : "/"} aria-label="Minha escola" className="size-10 flex items-center justify-center shrink-0">
                   <Image src="/logo-xtri.png" alt="X-TRI" width={32} height={32} />
-                </div>
-                <div className="min-w-0">
+                </Link>
+                <div className="hidden sm:block min-w-0">
                   <h1 className="text-lg font-bold text-gray-900">X-TRI Escolas</h1>
                   {user && (
                     <p className="text-xs text-gray-500 flex items-center gap-1">
@@ -238,19 +249,19 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
               <div className="flex items-center gap-1 flex-shrink-0">
                 <Link
                   href="/schools"
-                  className="flex items-center gap-2 rounded-xl px-3 sm:px-4 py-2 text-sm font-semibold text-[#139ED3] transition-colors hover:bg-[#E9F8FE]"
+                  className="flex items-center gap-2 rounded-xl px-2 sm:px-4 py-2 text-sm font-semibold text-sky-800 transition-colors hover:bg-[#E9F8FE]"
                 >
                   Ranking
                 </Link>
                 <Link
                   href="/redacao"
-                  className="flex items-center gap-2 rounded-xl px-3 sm:px-4 py-2 text-sm font-semibold text-[#FF4B2E] transition-colors hover:bg-[#FFF0EB]"
+                  className="flex items-center gap-2 rounded-xl px-2 sm:px-4 py-2 text-sm font-semibold text-orange-800 transition-colors hover:bg-[#FFF0EB]"
                 >
                   Redação
                 </Link>
                 <button
                   onClick={logout}
-                  className="flex items-center gap-2 px-3 sm:px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded-xl transition-colors"
+                  className="flex items-center gap-2 px-2 sm:px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded-xl transition-colors"
                 >
                   <LogOut className="h-4 w-4" />
                   Sair
@@ -261,7 +272,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         </header>
 
         {/* Main Content */}
-        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <main className="max-w-7xl mx-auto">
           {children}
         </main>
       </div>

@@ -33,7 +33,7 @@ export interface ReportData {
   projection?: ProjectionRow[];
   redacaoCompetencias?: RedacaoCompRow[];
   recommendations?: RecommendationRow[];
-  skills?: { a: SkillRow[]; b: SkillRow[] };
+  skills?: ReturnType<typeof import('@/lib/skill-evidence').pairedSkills>;
   /** true se as seções avançadas falharam ao carregar — o relatório imprime um aviso visível. */
   advancedSectionsFailed?: boolean;
 }

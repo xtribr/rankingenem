@@ -1,6 +1,7 @@
 'use client';
 import { useEffect } from 'react';
 import './ReportDocument.css';
+import { SkillSection } from './SkillSection';
 import type { ReportData } from './types';
 import { areasWon, biggestGapArea, rankingGap, statusClass, statusLabel, fmt, winnerOfArea, canonicalAreaCode, overallFromDiagnosis } from './reportMetrics';
 
@@ -259,60 +260,7 @@ export default function ReportDocument({ data: d, onReady }: Props) {
         );
       })()}
 
-      {/* Seção Habilidades — Fortes e Fracas */}
-      {d.skills && (d.skills.a.length > 0 || d.skills.b.length > 0) && (() => {
-        const skillsA = d.skills!.a;
-        const skillsB = d.skills!.b;
-        const fortesA = skillsA.filter(s => s.kind === 'forte');
-        const fracasA = skillsA.filter(s => s.kind === 'fraca');
-        const fortesB = skillsB.filter(s => s.kind === 'forte');
-        const fracasB = skillsB.filter(s => s.kind === 'fraca');
-        return (
-          <>
-            <div className="sec">Habilidades — Fortes e Fracas</div>
-            <div className="grid2">
-              <div>
-                <div className="cap" style={{ color: '#2563eb' }}>Escola A — {d.schoolA.nome_escola}</div>
-                {fortesA.length > 0 && (
-                  <>
-                    <div className="muted" style={{ marginTop: '4px' }}>Pontos fortes</div>
-                    <ul style={{ margin: '2px 0 6px', paddingLeft: '14px' }}>
-                      {fortesA.map((s, i) => <li key={i}><span className="a">{s.area}</span> · {s.skill}</li>)}
-                    </ul>
-                  </>
-                )}
-                {fracasA.length > 0 && (
-                  <>
-                    <div className="muted">A reforçar</div>
-                    <ul style={{ margin: '2px 0', paddingLeft: '14px' }}>
-                      {fracasA.map((s, i) => <li key={i}><span className="a">{s.area}</span> · {s.skill}</li>)}
-                    </ul>
-                  </>
-                )}
-              </div>
-              <div>
-                <div className="cap" style={{ color: '#16a34a' }}>Escola B — {d.schoolB.nome_escola}</div>
-                {fortesB.length > 0 && (
-                  <>
-                    <div className="muted" style={{ marginTop: '4px' }}>Pontos fortes</div>
-                    <ul style={{ margin: '2px 0 6px', paddingLeft: '14px' }}>
-                      {fortesB.map((s, i) => <li key={i}><span className="b">{s.area}</span> · {s.skill}</li>)}
-                    </ul>
-                  </>
-                )}
-                {fracasB.length > 0 && (
-                  <>
-                    <div className="muted" style={{ marginTop: fortesB.length === 0 ? '4px' : undefined }}>A reforçar</div>
-                    <ul style={{ margin: '2px 0', paddingLeft: '14px' }}>
-                      {fracasB.map((s, i) => <li key={i}><span className="b">{s.area}</span> · {s.skill}</li>)}
-                    </ul>
-                  </>
-                )}
-              </div>
-            </div>
-          </>
-        );
-      })()}
+      <SkillSection data={d}/>
 
       {/* Seção Recomendações & Próximos Passos */}
       {d.recommendations && d.recommendations.length > 0 && (

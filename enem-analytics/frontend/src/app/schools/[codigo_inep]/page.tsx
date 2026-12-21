@@ -3,13 +3,15 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'next/navigation';
+import SchoolHeader from '@/components/schools/SchoolHeader';
+import { SchoolEvidence, DiagnosisEvidence } from '@/components/skills/SchoolEvidence';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import PublicSchoolSummary from '@/components/schools/PublicSchoolSummary';
 import { getNextEnemYear } from '@/lib/enem-cycle';
 import { formatTriScore } from '@/lib/utils';
 import Link from 'next/link';
-import { ArrowLeft, TrendingUp, TrendingDown, Award, BookOpen, Calculator, PenTool, AlertTriangle, CheckCircle, Lightbulb, Brain, Target, Users, Sparkles, ChevronRight, Activity, LayoutDashboard, History, Microscope } from 'lucide-react';
+import { BookOpen, AlertTriangle, CheckCircle, Lightbulb, Brain, Target, Users, Sparkles, ChevronRight, Activity, LayoutDashboard, History, Microscope } from 'lucide-react';
 import { BrainXInsights } from '@/components/gliner/GLiNERInsights';
 import TRIAnalysis from '@/components/predictions/TRIAnalysis';
 import { Tabs, TabPanel, type TabDefinition } from '@/components/ui/tabs';
@@ -22,14 +24,12 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
   LabelList,
 } from 'recharts';
 
 const SCHOOL_DETAIL_TABS: TabDefinition[] = [
   { id: 'overview', label: 'Geral', icon: LayoutDashboard },
+  { id: 'habilidades', label: 'Habilidades', icon: BookOpen },
   { id: 'historico', label: 'Histórico', icon: History },
   { id: 'analise', label: 'Análise', icon: Brain },
   { id: 'tri', label: 'TRI', icon: Microscope },
@@ -43,7 +43,7 @@ function getInitialTab(): string {
 }
 
 export default function SchoolDetailPage() {
-  const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const { isAuthenticated, isLoading: authLoading, isAdmin, user } = useAuth();
   const params = useParams();
   const codigoInep = params.codigo_inep as string;
 
@@ -57,7 +57,7 @@ export default function SchoolDetailPage() {
     );
   }
 
-  if (!isAuthenticated) {
+  if (!isAuthenticated || (!isAdmin && user?.codigo_inep !== codigoInep)) {
     return <PublicSchoolSummary codigoInep={codigoInep} />;
   }
 
@@ -79,25 +79,25 @@ function SchoolDeepDashboard() {
   });
 
   // ML Analytics queries
-  const { data: predictions } = useQuery({
+  const { data: predictions, isFetching: predictionsBusy, refetch: reloadPredictions } = useQuery({
     queryKey: ['predictions', codigo_inep],
     queryFn: () => api.getPredictions(codigo_inep),
     enabled: !!school,
   });
 
-  const { data: diagnosis } = useQuery({
+  const { data: diagnosis, isFetching: diagnosisBusy, refetch: reloadDiagnosis } = useQuery({
     queryKey: ['diagnosis', codigo_inep],
     queryFn: () => api.getDiagnosis(codigo_inep),
     enabled: !!school,
   });
 
-  const { data: cluster } = useQuery({
+  const { data: cluster, isFetching: clusterBusy, refetch: reloadCluster } = useQuery({
     queryKey: ['cluster', codigo_inep],
     queryFn: () => api.getSchoolCluster(codigo_inep),
     enabled: !!school,
   });
 
-  const { data: recommendations } = useQuery({
+  const { data: recommendations, isFetching: recommendationsBusy, refetch: reloadRecommendations } = useQuery({
     queryKey: ['recommendations', codigo_inep],
     queryFn: () => api.getRecommendations(codigo_inep),
     enabled: !!school,
@@ -141,24 +141,13 @@ function SchoolDeepDashboard() {
   }
 
   const latestScore = school.historico[school.historico.length - 1];
-  const previousScore = school.historico.length > 1 ? school.historico[school.historico.length - 2] : null;
+
   const predictionTargetYear = predictions?.target_year ?? getNextEnemYear(school.historico.map((item) => item.ano));
-
-  // Calculate changes
-  const getChange = (current: number | null | undefined, previous: number | null | undefined) => {
-    if (!current || !previous) return null;
-    return ((current - previous) / previous * 100).toFixed(1);
-  };
-
-  const mediaChange = getChange(latestScore?.nota_media, previousScore?.nota_media);
-  const rankingChange = previousScore?.ranking_brasil && latestScore?.ranking_brasil
-    ? previousScore.ranking_brasil - latestScore.ranking_brasil
-    : null;
 
   // Area configuration with colors
   const areaConfig: Record<string, { color: string; dataKey: string }> = {
-    'Média': { color: '#3ABFF8', dataKey: 'Média' },
-    'Redação': { color: '#3ABFF8', dataKey: 'Redação' },
+    'Média': { color: '#057BAA', dataKey: 'Média' },
+    'Redação': { color: '#b34d01', dataKey: 'Redação' },
     'Matemática': { color: '#f97316', dataKey: 'Matemática' },
     'Linguagens': { color: '#ec4899', dataKey: 'Linguagens' },
     'Humanas': { color: '#8b5cf6', dataKey: 'Humanas' },
@@ -188,155 +177,19 @@ function SchoolDeepDashboard() {
     Natureza: h.nota_cn,
   }));
 
-  // Pie chart data
-  const pieData = latestScore ? [
-    { name: 'CN', value: latestScore.nota_cn, color: '#22c55e' },
-    { name: 'CH', value: latestScore.nota_ch, color: '#8b5cf6' },
-    { name: 'LC', value: latestScore.nota_lc, color: '#ec4899' },
-    { name: 'MT', value: latestScore.nota_mt, color: '#f97316' },
-    { name: 'RED', value: latestScore.nota_redacao, color: '#3ABFF8' },
-  ].filter(d => d.value) : [];
-
-  const totalScore = pieData.reduce((acc, d) => acc + (d.value || 0), 0);
   const mediaPresentation = predictions?.areas?.media;
-
-  // Bar data sorted
-  const barData = latestScore ? [
-    { name: 'Redação', nota: latestScore.nota_redacao || 0, color: '#3ABFF8', max: 1000 },
-    { name: 'Matemática', nota: latestScore.nota_mt || 0, color: '#f97316', max: 1000 },
-    { name: 'Linguagens', nota: latestScore.nota_lc || 0, color: '#ec4899', max: 1000 },
-    { name: 'Humanas', nota: latestScore.nota_ch || 0, color: '#8b5cf6', max: 1000 },
-    { name: 'Natureza', nota: latestScore.nota_cn || 0, color: '#22c55e', max: 1000 },
-  ].sort((a, b) => b.nota - a.nota) : [];
-
+  const openSkills = () => {
+    handleTabChange('habilidades');
+    document.getElementById('tab-habilidades')?.focus();
+    document.getElementById('tab-habilidades')?.scrollIntoView({block:'nearest',inline:'center'});
+  };
   return (
-    <div className="p-4 sm:p-6 space-y-6 pb-8 max-w-[1600px] mx-auto">
-      {/* Header */}
-      <div className="relative overflow-hidden rounded-3xl p-6 sm:p-8 text-white bg-gradient-to-br from-slate-900 via-blue-900 to-blue-700">
-        {/* Subtle glow — kept inside to avoid the sharp gradient corners */}
-        <div className="pointer-events-none absolute -right-24 -top-24 w-72 h-72 rounded-full bg-sky-400/10 blur-3xl"></div>
-
-        <div className="relative z-10">
-          {/* Back button */}
-          <Link
-            href="/schools"
-            className="inline-flex items-center gap-2 text-white/70 hover:text-white text-sm mb-4 transition-colors"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Voltar para escolas
-          </Link>
-
-          <div className="flex items-start justify-between">
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">{school.nome_escola}</h1>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mt-3 text-white/80 text-sm">
-                <span className="font-medium">{school.uf}</span>
-                <span className="text-white/40">•</span>
-                <span>INEP: {school.codigo_inep}</span>
-                {school.tipo_escola && (
-                  <>
-                    <span className="text-white/40">•</span>
-                    <span className="px-3 py-1 rounded-full bg-white/15 text-xs font-medium backdrop-blur-sm ring-1 ring-white/10">
-                      {school.tipo_escola}
-                    </span>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* KPI Cards Row */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-        {/* Média Card */}
-        <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 hover:shadow-md transition-shadow">
-          <div className="flex items-start justify-between">
-            <div>
-              <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Média</p>
-              <p className="text-3xl font-bold text-sky-500 mt-1">{formatTriScore(latestScore?.nota_media)}</p>
-              {mediaChange && (
-                <div className={`flex items-center gap-1 mt-2 text-xs font-medium ${parseFloat(mediaChange) >= 0 ? 'text-emerald-600' : 'text-red-500'}`}>
-                  {parseFloat(mediaChange) >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
-                  <span>{parseFloat(mediaChange) >= 0 ? '+' : ''}{mediaChange}%</span>
-                </div>
-              )}
-            </div>
-            <div className="h-12 w-12 rounded-xl bg-sky-100 flex items-center justify-center">
-              <TrendingUp className="h-6 w-6 text-sky-500" />
-            </div>
-          </div>
-        </div>
-
-        {/* Ranking Card */}
-        <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 hover:shadow-md transition-shadow">
-          <div className="flex items-start justify-between">
-            <div>
-              <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Ranking</p>
-              <p className="text-3xl font-bold text-purple-600 mt-1">#{latestScore?.ranking_brasil}</p>
-              {rankingChange !== null && (
-                <div className={`flex items-center gap-1 mt-2 text-xs font-medium ${rankingChange >= 0 ? 'text-emerald-600' : 'text-red-500'}`}>
-                  {rankingChange >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
-                  <span>{rankingChange >= 0 ? '+' : ''}{rankingChange} pos</span>
-                </div>
-              )}
-            </div>
-            <div className="h-12 w-12 rounded-xl bg-purple-100 flex items-center justify-center">
-              <Award className="h-6 w-6 text-purple-600" />
-            </div>
-          </div>
-        </div>
-
-        {/* Redação Card */}
-        <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 hover:shadow-md transition-shadow">
-          <div className="flex items-start justify-between">
-            <div>
-              <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Redação</p>
-              <p className="text-3xl font-bold text-cyan-600 mt-1">{formatTriScore(latestScore?.nota_redacao)}</p>
-              <p className="text-xs text-gray-400 mt-2">{((latestScore?.nota_redacao || 0) / 10).toFixed(0)}% do máx</p>
-            </div>
-            <div className="h-12 w-12 rounded-xl bg-cyan-100 flex items-center justify-center">
-              <PenTool className="h-6 w-6 text-cyan-600" />
-            </div>
-          </div>
-        </div>
-
-        {/* Matemática Card */}
-        <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 hover:shadow-md transition-shadow">
-          <div className="flex items-start justify-between">
-            <div>
-              <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Matemática</p>
-              <p className="text-3xl font-bold text-orange-500 mt-1">{formatTriScore(latestScore?.nota_mt)}</p>
-              <p className="text-xs text-gray-400 mt-2">{((latestScore?.nota_mt || 0) / 10).toFixed(0)}% do máx</p>
-            </div>
-            <div className="h-12 w-12 rounded-xl bg-orange-100 flex items-center justify-center">
-              <Calculator className="h-6 w-6 text-orange-500" />
-            </div>
-          </div>
-        </div>
-
-        {/* Habilidades Card */}
-        <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 hover:shadow-md transition-shadow">
-          <div className="flex items-start justify-between">
-            <div>
-              <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Habilidades</p>
-              <p className="text-3xl font-bold text-emerald-600 mt-1">
-                {latestScore?.desempenho_habilidades
-                  ? `${(latestScore.desempenho_habilidades * 100).toFixed(0)}%`
-                  : 'N/A'
-                }
-              </p>
-              <p className="text-xs text-gray-400 mt-2">desempenho geral</p>
-            </div>
-            <div className="h-12 w-12 rounded-xl bg-emerald-100 flex items-center justify-center">
-              <BookOpen className="h-6 w-6 text-emerald-600" />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Tab Navigation */}
+    <div className="x-page space-y-5">
+      <SchoolHeader school={school} open={openSkills}/>
       <Tabs tabs={SCHOOL_DETAIL_TABS} active={activeTab} onChange={handleTabChange} />
+      <TabPanel id="habilidades" active={activeTab}>
+        <SchoolEvidence code={codigo_inep} latest={latestScore?.ano}/>
+      </TabPanel>
 
       <TabPanel id="overview" active={activeTab}>
       <div className="space-y-6">
@@ -344,17 +197,17 @@ function SchoolDeepDashboard() {
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 mb-6">
           <h2 className="text-lg font-semibold text-gray-900">Evolução das Notas</h2>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-            {selectedAreas.map((area) => (
-              <div key={area} className="flex items-center gap-2">
-                <div
-                  className="w-3 h-3 rounded-full"
-                  style={{ backgroundColor: areaConfig[area]?.color || '#3b82f6' }}
-                ></div>
-                <span className="text-gray-600 font-medium">{area}</span>
-              </div>
-            ))}
-          </div>
+          <span className="text-sm text-slate-600">Pontos por edição</span>
+        </div>
+        <div className="mb-4 grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-3 xl:grid-cols-6">
+          {Object.entries(areaConfig).map(([name,config])=>{
+            const active = selectedAreas.includes(name);
+            const value = lineChartData.at(-1)?.[name as keyof typeof lineChartData[number]];
+            return <button key={name} aria-pressed={active} onClick={()=>toggleArea(name)} className="flex flex-col items-start gap-1 rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 aria-pressed:bg-sky-50 aria-pressed:text-sky-900">
+              <span className="flex items-center gap-2"><span className="size-2 rounded-full border-2" style={{borderColor:config.color,background:active?config.color:'transparent'}}/>{name}</span>
+              <strong className="text-xl tabular-nums">{formatTriScore(value)}</strong>
+            </button>;
+          })}
         </div>
         <ResponsiveContainer width="100%" height={300} minWidth={0}>
           <LineChart data={lineChartData} margin={{ top: 30, right: 30, left: 0, bottom: 10 }}>
@@ -367,7 +220,7 @@ function SchoolDeepDashboard() {
               dy={10}
             />
             <YAxis
-              domain={[400, 1000]}
+              domain={['auto', 'auto']}
               axisLine={false}
               tickLine={false}
               tick={{ fill: '#94a3b8', fontSize: 12 }}
@@ -395,7 +248,7 @@ function SchoolDeepDashboard() {
                 dot={{ r: 5, fill: areaConfig[area]?.color || '#3b82f6', strokeWidth: 3, stroke: 'white' }}
                 activeDot={{ r: 7, strokeWidth: 3 }}
               >
-                <LabelList
+                {selectedAreas.length === 1 && lineChartData.length < 6 && <LabelList
                   dataKey={areaConfig[area]?.dataKey || area}
                   position="top"
                   offset={12}
@@ -403,166 +256,14 @@ function SchoolDeepDashboard() {
                   fontSize={11}
                   fontWeight={600}
                   formatter={(value) => typeof value === 'number' ? formatTriScore(value) : value}
-                />
+                />}
               </Line>
             ))}
           </LineChart>
         </ResponsiveContainer>
       </div>
 
-      {/* Three Column Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-
-        {/* Detail Table */}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-          <h3 className="text-lg font-semibold text-gray-900 mb-2">Detalhes {latestScore?.ano}</h3>
-          <p className="text-xs text-gray-500 mb-4">Clique para visualizar no gráfico</p>
-          <div className="overflow-hidden rounded-xl border border-gray-100">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-gray-50/80">
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Área</th>
-                  <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase">Nota</th>
-                  <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase">%</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-50">
-                {barData.map((item) => {
-                  const isSelected = selectedAreas.includes(item.name);
-                  return (
-                    <tr
-                      key={item.name}
-                      onClick={() => toggleArea(item.name)}
-                      className={`cursor-pointer transition-all ${
-                        isSelected
-                          ? 'bg-sky-50 hover:bg-sky-100'
-                          : 'hover:bg-gray-50'
-                      }`}
-                    >
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-3">
-                          <div
-                            className={`w-3 h-3 rounded-full transition-transform ${isSelected ? 'scale-125' : ''}`}
-                            style={{ backgroundColor: item.color }}
-                          ></div>
-                          <span className={`${isSelected ? 'font-semibold text-gray-900' : 'text-gray-700'}`}>
-                            {item.name}
-                          </span>
-                        </div>
-                      </td>
-                      <td className={`px-4 py-3 text-right font-semibold ${isSelected ? 'text-sky-500' : 'text-gray-900'}`}>
-                        {formatTriScore(item.nota)}
-                      </td>
-                      <td className="px-4 py-3 text-right text-gray-500 font-medium">{((item.nota / item.max) * 100).toFixed(0)}%</td>
-                    </tr>
-                  );
-                })}
-                {/* Média row */}
-                <tr
-                  onClick={() => toggleArea('Média')}
-                  className={`cursor-pointer transition-all ${
-                    selectedAreas.includes('Média')
-                      ? 'bg-sky-50 hover:bg-sky-100'
-                      : 'hover:bg-gray-50'
-                  }`}
-                >
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-3">
-                      <div
-                        className={`w-3 h-3 rounded-full transition-transform ${selectedAreas.includes('Média') ? 'scale-125' : ''}`}
-                        style={{ backgroundColor: '#3ABFF8' }}
-                      ></div>
-                      <span className={`${selectedAreas.includes('Média') ? 'font-semibold text-gray-900' : 'text-gray-700'}`}>
-                        Média
-                      </span>
-                    </div>
-                  </td>
-                  <td className={`px-4 py-3 text-right font-semibold ${selectedAreas.includes('Média') ? 'text-sky-500' : 'text-gray-900'}`}>
-                    {formatTriScore(latestScore?.nota_media)}
-                  </td>
-                  <td className="px-4 py-3 text-right text-gray-500 font-medium">
-                    {latestScore?.nota_media ? ((latestScore.nota_media / 1000) * 100).toFixed(0) : 0}%
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* Pie Chart */}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-          <h3 className="text-lg font-semibold text-gray-900 mb-4">Distribuição por Área</h3>
-          <div className="relative">
-            <ResponsiveContainer width="100%" height={200} minWidth={0}>
-              <PieChart>
-                <Pie
-                  data={pieData}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={60}
-                  outerRadius={85}
-                  paddingAngle={3}
-                  dataKey="value"
-                  strokeWidth={0}
-                >
-                  {pieData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.color} />
-                  ))}
-                </Pie>
-                <Tooltip
-                  formatter={(value, name) => [typeof value === 'number' ? formatTriScore(value) : value, name]}
-                  contentStyle={{
-                    backgroundColor: 'white',
-                    border: 'none',
-                    borderRadius: '10px',
-                    boxShadow: '0 4px 20px rgba(0,0,0,0.1)',
-                    padding: '10px 14px',
-                  }}
-                />
-              </PieChart>
-            </ResponsiveContainer>
-            {/* Center text */}
-            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-              <div className="text-center">
-                <p className="text-3xl font-bold text-gray-900">{((totalScore / 5000) * 100).toFixed(0)}%</p>
-                <p className="text-xs text-gray-500 font-medium">{formatTriScore(totalScore)}</p>
-              </div>
-            </div>
-          </div>
-          <div className="flex flex-wrap justify-center gap-x-5 gap-y-2 mt-4">
-            {pieData.map((item) => (
-              <div key={item.name} className="flex items-center gap-2 text-sm">
-                <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: item.color }}></div>
-                <span className="text-gray-600 font-medium">{item.name}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Progress Bars */}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-          <h3 className="text-lg font-semibold text-gray-900 mb-4">Notas por Área</h3>
-          <div className="space-y-4">
-            {barData.map((item) => (
-              <div key={item.name}>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm font-medium text-gray-700">{item.name}</span>
-                  <span className="text-sm font-bold text-gray-900">{formatTriScore(item.nota)}</span>
-                </div>
-                <div className="h-3 bg-gray-100 rounded-full overflow-hidden">
-                  <div
-                    className="h-full rounded-full transition-all duration-700 ease-out"
-                    style={{
-                      width: `${(item.nota / item.max) * 100}%`,
-                      backgroundColor: item.color
-                    }}
-                  ></div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
+      <p className="text-sm text-slate-600">Selecione as áreas para visualizar a série. Os valores acima são de {latestScore?.ano}. A composição das turmas pode variar entre edições.</p>
       </div>
       </TabPanel>
 
@@ -618,11 +319,11 @@ function SchoolDeepDashboard() {
       </TabPanel>
 
       <TabPanel id="analise" active={activeTab}>
-      {/* ML Analytics Section */}
-      <div className="bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50 rounded-2xl shadow-sm border border-indigo-100 overflow-hidden">
+      <DiagnosisEvidence latest={latestScore?.ano} code={codigo_inep} diagnosis={diagnosis} open={openSkills}/>
+      <div className="bg-white rounded-2xl shadow-sm border border-indigo-100 overflow-hidden">
         <div className="px-6 py-5 border-b border-indigo-100/50 bg-white/60 backdrop-blur-sm">
           <div className="flex items-center gap-4">
-            <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg">
+            <div className="h-12 w-12 rounded-xl bg-sky-800 flex items-center justify-center shadow-lg">
               <Brain className="h-6 w-6 text-white" />
             </div>
             <div>
@@ -633,7 +334,7 @@ function SchoolDeepDashboard() {
         </div>
 
         <div className="p-4 sm:p-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
 
             {/* Prediction Card */}
             <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-100 hover:shadow-md transition-shadow">
@@ -691,7 +392,7 @@ function SchoolDeepDashboard() {
                 </div>
               ) : (
                 <div className="flex items-center justify-center h-28">
-                  <div className="animate-pulse text-xs text-gray-400">Carregando...</div>
+                  <AnalysisFallback busy={predictionsBusy} reload={reloadPredictions}/>
                 </div>
               )}
             </div>
@@ -732,7 +433,7 @@ function SchoolDeepDashboard() {
                 </div>
               ) : (
                 <div className="flex items-center justify-center h-28">
-                  <div className="animate-pulse text-xs text-gray-400">Carregando...</div>
+                  <AnalysisFallback busy={diagnosisBusy} reload={reloadDiagnosis}/>
                 </div>
               )}
             </div>
@@ -760,7 +461,7 @@ function SchoolDeepDashboard() {
                 </div>
               ) : (
                 <div className="flex items-center justify-center h-28">
-                  <div className="animate-pulse text-xs text-gray-400">Carregando...</div>
+                  <AnalysisFallback busy={clusterBusy} reload={reloadCluster}/>
                 </div>
               )}
             </div>
@@ -771,7 +472,7 @@ function SchoolDeepDashboard() {
                 <div className="h-10 w-10 rounded-lg bg-amber-100 flex items-center justify-center">
                   <Lightbulb className="h-5 w-5 text-amber-600" />
                 </div>
-                <h3 className="text-sm font-semibold text-gray-900">Quick Wins</h3>
+                <h3 className="text-sm font-semibold text-gray-900">Ações sugeridas</h3>
               </div>
               {recommendations?.quick_wins ? (
                 <div className="space-y-3">
@@ -802,7 +503,7 @@ function SchoolDeepDashboard() {
                 </div>
               ) : (
                 <div className="flex items-center justify-center h-28">
-                  <div className="animate-pulse text-xs text-gray-400">Carregando...</div>
+                  <AnalysisFallback busy={recommendationsBusy} reload={reloadRecommendations}/>
                 </div>
               )}
             </div>
@@ -892,4 +593,10 @@ function SchoolDeepDashboard() {
       </TabPanel>
     </div>
   );
+}
+
+function AnalysisFallback({busy,reload}:{busy:boolean;reload:()=>void}) {
+  return <div role="status" className="text-sm text-slate-600">
+    {busy ? 'Carregando…' : <>Dados indisponíveis. <button type="button" className="min-h-11 text-sky-800 underline" onClick={()=>reload()}>Tentar novamente</button></>}
+  </div>;
 }

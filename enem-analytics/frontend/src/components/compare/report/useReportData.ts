@@ -1,8 +1,9 @@
-import type { ReportData, ComparisonYearRow, ReportSchoolMeta, ProjectionRow, RedacaoCompRow, SkillRow } from './types';
+import { pairedSkills } from '@/lib/skill-evidence';
+import type { ReportData, ComparisonYearRow, ReportSchoolMeta, ProjectionRow, RedacaoCompRow } from './types';
 import type { DiagnosisComparisonResult, SchoolHistory, TRIAreaProjection } from '@/lib/api';
 import { api } from '@/lib/api';
-import { buildProjectionRows, buildRedacaoRows, buildSkillRows } from './reportMetrics';
-import type { StudyFocusResult, SchoolSkillsResult } from './reportMetrics';
+import { buildProjectionRows, buildRedacaoRows } from './reportMetrics';
+import type { StudyFocusResult } from './reportMetrics';
 
 interface BuildArgs {
   diagnosis: DiagnosisComparisonResult;
@@ -63,36 +64,18 @@ export async function collectRedacaoRows(inepA: string, inepB: string): Promise<
   return buildRedacaoRows(sa, sb);
 }
 
-// Returns { a: SkillRow[]; b: SkillRow[] }
-export async function collectSkills(inepA: string, inepB: string): Promise<{ a: SkillRow[]; b: SkillRow[] }> {
-  const [a, b] = await Promise.allSettled([
-    // limit=30 = todas as habilidades por área; sem isto o backend devolve só as 10
-    // PIORES por área e os "Pontos fortes" sairiam do pool das mais fracas.
-    api.getSchoolSkills(inepA, 30),
-    api.getSchoolSkills(inepB, 30),
-  ]);
-  return {
-    a: buildSkillRows(a.status === 'fulfilled' ? (a.value as SchoolSkillsResult) : null),
-    b: buildSkillRows(b.status === 'fulfilled' ? (b.value as SchoolSkillsResult) : null),
-  };
-}
-
-// Última entrada do histórico com nota_media não-nula — evita exibir '—' quando o
-// ano mais recente veio sem média (participou com notas incompletas). Cai para a
-// última entrada se nenhuma tiver média.
-function lastWithMedia(h?: SchoolHistory): SchoolHistory['history'][number] | undefined {
-  const arr = h?.history;
-  if (!arr || arr.length === 0) return undefined;
-  for (let i = arr.length - 1; i >= 0; i--) {
-    if (arr[i].nota_media != null) return arr[i];
-  }
-  return arr[arr.length - 1];
+export async function collectSkills(inepA: string, inepB: string, year: number) {
+  const [a,b] = await Promise.allSettled([api.getSchoolSkills(inepA,30,year),api.getSchoolSkills(inepB,30,year)]);
+  if ([a,b].some(r=>r.status==='rejected' && r.reason?.status!==404)) return undefined;
+  return a.status==='fulfilled' && b.status==='fulfilled' ? pairedSkills(a.value,b.value) : [];
 }
 
 export function buildPhase1ReportData(args: BuildArgs): ReportData {
   const { diagnosis, history1, history2, comparison } = args;
-  const lastA = lastWithMedia(history1);
-  const lastB = lastWithMedia(history2);
+  const year = diagnosis.school_1.info.ano;
+  if (diagnosis.school_2.info.ano !== year) throw new Error('Edições incompatíveis');
+  const lastA = history1?.history.find(h => h.ano === year);
+  const lastB = history2?.history.find(h => h.ano === year);
   const meta = (info: DiagnosisComparisonResult['school_1'], name: string, uf: string|null|undefined, last: typeof lastA): ReportSchoolMeta => ({
     codigo_inep: info.codigo_inep,
     nome_escola: name,                          // NOME REAL
