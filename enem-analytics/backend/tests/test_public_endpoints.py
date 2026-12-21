@@ -1,7 +1,7 @@
 """Fase 1 — vitrine pública.
 
 Garante que os endpoints de leitura (ranking/lista/busca/stats/resumo) são
-acessíveis SEM token, enquanto os endpoints gated (compare, skills agregados)
+acessíveis SEM token, enquanto os endpoints gated (compare, skills escolares)
 continuam exigindo autenticação. A camada de dados é mockada — não toca Supabase.
 """
 
@@ -62,6 +62,8 @@ def client(monkeypatch):
 
 PUBLIC_PATHS = [
     "/api/stats",
+    "/api/schools/skills/all",
+    "/api/schools/skills/worst",
     "/api/schools/?limit=3",
     "/api/schools/top?limit=3",
     "/api/schools/municipios?ano=2025&uf=RN",
@@ -73,7 +75,7 @@ GATED_PATHS = [
     "/api/schools/31350664",
     "/api/schools/31350664/history",
     "/api/schools/compare/11111111/22222222",
-    "/api/schools/skills/all",
+    "/api/schools/31350664/skills",
     "/api/predictions/31350664",
     "/api/diagnosis/31350664",
     "/api/recommendations/31350664",
@@ -135,3 +137,25 @@ def test_top_schools_repassa_filtro_municipio(client, monkeypatch):
     assert captured["ano"] == 2025
     assert captured["uf"] == "RN"
     assert captured["municipio"] == "Natal"
+
+
+def test_aggregates_expose_only_national_data(client):
+    result = client.get('/api/schools/skills/all').json()
+    assert result['ano'] == 2025 and result['total'] == 120
+    assert all('codigo_inep' not in row and 'nome_escola' not in row for row in result['skills'])
+    reviewed = {(r['area'], r['skill_num']) for r in result['skills'] if r['evidence'] == 'pending_review'}
+    assert reviewed == {('CN', 25), ('MT', 21), ('MT', 22), ('LC', 8)}
+    worst = client.get('/api/schools/skills/worst?limit=30').json()
+    assert all(r['evidence'] == 'eligible' for rows in worst['skills_by_area'].values() for r in rows)
+
+
+def test_skills_for_another_school_are_rejected_before_query(client, monkeypatch):
+    from api.auth.supabase_dependencies import get_current_user, UserProfile
+    from api.routes import schools
+    user = UserProfile('test', 'test@example.org', '11111111', 'Escola Teste')
+    client.app.dependency_overrides[get_current_user] = lambda: user
+    monkeypatch.setattr(schools, 'fetch_school_skills_from_supabase', lambda *a, **kw: pytest.fail('consulta indevida'))
+    try:
+        assert client.get('/api/schools/22222222/skills?ano=2025').status_code == 403
+    finally:
+        client.app.dependency_overrides.clear()
