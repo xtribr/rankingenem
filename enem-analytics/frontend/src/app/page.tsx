@@ -1,4 +1,5 @@
 'use client';
+import { MobileRanking } from '@/components/schools/MobileRanking';
 
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -141,16 +142,16 @@ export default function Vitrine() {
               <Image src="/logo-x.png" alt="Logo XTRI" width={34} height={34} className="h-8 w-8 object-contain" priority />
             </div>
             <div>
-              <b className="block text-base font-bold leading-tight text-slate-950">Ranking ENEM XTRI</b>
-              <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">X-TRI Escolas</span>
+              <b className="block text-base font-bold leading-tight text-slate-950">Ranking ENEM<span className="hidden sm:inline"> XTRI</span></b>
+              <span className="hidden sm:block text-xs font-medium text-slate-600">X-TRI Escolas</span>
             </div>
           </div>
           <div className="flex items-center gap-2 sm:gap-3">
-            <Link href="/login" className="hidden rounded-xl border border-[#28B7ED]/20 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-[#28B7ED]/50 hover:text-[#28B7ED] sm:block">
+            <Link href="/login" className="rounded-xl bg-white px-1 py-2 sm:px-4 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-[#28B7ED]/50 hover:text-[#28B7ED] sm:block">
               Entrar
             </Link>
-            <Link href="/cadastro" className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#28B7ED] to-[#FF4B2E] px-3 py-2 text-sm font-bold text-white shadow-lg shadow-[#28B7ED]/20 transition hover:brightness-105 sm:px-4">
-              <span className="sm:hidden">Acessar grátis</span>
+            <Link href="/cadastro" className="inline-flex items-center gap-2 rounded-xl bg-[#006d97] px-3 py-2 text-sm font-bold text-white shadow-lg shadow-[#28B7ED]/20 transition hover:brightness-105 sm:px-4">
+              <span className="sm:hidden">Cadastro</span>
               <span className="hidden sm:inline">Acessar análise gratuita</span>
               <ArrowRight className="h-4 w-4 flex-shrink-0" />
             </Link>
@@ -175,7 +176,7 @@ export default function Vitrine() {
               Transformamos os microdados oficiais do INEP em ranking, evolução por TRI e diagnóstico acionável — para gestores e educadores de todo o Brasil.
             </p>
             <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-              <Link href="/cadastro" className="inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#28B7ED] to-[#FF4B2E] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-[#28B7ED]/30 transition hover:brightness-105">
+              <Link href="/cadastro" className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#006d97] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-[#28B7ED]/30 transition hover:brightness-105">
                 Acessar análise gratuita
                 <ArrowRight className="h-4 w-4" />
               </Link>
@@ -303,10 +304,10 @@ export default function Vitrine() {
             <><StatCardSkeleton /><StatCardSkeleton /><StatCardSkeleton /><StatCardSkeleton /></>
           ) : (
             <>
-              <StatCard icon={TrendingUp} tone="cyan" value={formatTriScore(mediaNacional)} label="Média nacional TRI" sub={ano ? `ENEM ${ano}` : `ENEM ${latestYear ?? ''}`} />
+              <StatCard icon={TrendingUp} tone="cyan" value={formatTriScore(mediaNacional)} label="Média da base" sub="Base consolidada · sem filtros" />
               <StatCard icon={School} tone="cyan" value={stats?.total_schools?.toLocaleString('pt-BR') ?? '-'} label="Escolas no ranking" sub="Base consolidada" />
               <StatCard icon={Trophy} tone="orange" value={topMedia != null ? formatTriScore(topMedia) : '-'} label="Maior média TRI" sub="Líder do recorte" />
-              <StatCard icon={MapPin} tone="orange" value={String(stats?.states?.length ?? 0)} label="UFs cobertas" sub="Brasil inteiro" />
+              <StatCard icon={MapPin} tone="orange" value={String(stats?.states?.length ?? '—')} label="UFs cobertas" sub="Base consolidada" />
             </>
           )}
         </section>
@@ -321,14 +322,15 @@ export default function Vitrine() {
                 {uf ? ` · ${uf}` : ''}{municipio ? ` · ${municipio}` : ''}{rede ? ` · ${rede}` : ''}{localizacao ? ` · ${localizacao}` : ''}
               </p>
             </div>
-            <Link href="/cadastro" className="inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#28B7ED] to-[#FF4B2E] px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-[#28B7ED]/20 transition hover:brightness-105">
+            <Link href="/cadastro" className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#006d97] px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-[#28B7ED]/20 transition hover:brightness-105">
               Ver minha escola
               <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
 
           {/* Tabela */}
-          <div className="overflow-x-auto">
+          {schoolsLoading || !rows.length ? <p role="status" className="p-5 md:hidden">{schoolsLoading?'Carregando escolas…':'Sem dados para este recorte.'}</p> : <MobileRanking rows={rows} offset={(page-1)*limit}/>}
+          <div className="overflow-x-auto max-md:hidden">
             <table className="w-full">
               <thead className="bg-slate-50/80">
                 <tr>
@@ -399,11 +401,11 @@ export default function Vitrine() {
           </div>
 
           {/* Pagination */}
-          <div className="flex items-center justify-between border-t border-slate-100 px-6 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-y-2 border-t border-slate-100 px-2 py-4 sm:px-6">
             <button
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={page === 1}
-              className="flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2 sm:px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <ChevronLeft className="h-4 w-4" />
               Anterior
@@ -412,7 +414,7 @@ export default function Vitrine() {
             <button
               onClick={() => setPage((p) => p + 1)}
               disabled={!hasMore}
-              className="flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2 sm:px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Próxima
               <ChevronRight className="h-4 w-4" />

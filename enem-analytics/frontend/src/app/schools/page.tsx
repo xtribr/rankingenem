@@ -1,11 +1,12 @@
 'use client';
+import { MobileRanking } from '@/components/schools/MobileRanking';
 
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { formatNumber, formatRanking } from '@/lib/utils';
 import Link from 'next/link';
-import { Search, ChevronLeft, ChevronRight, Bell, School as SchoolIcon, SearchX } from 'lucide-react';
+import { Search, ChevronLeft, ChevronRight, SearchX } from 'lucide-react';
 import { TableRowSkeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/ui/empty-state';
 import { RangeSlider } from '@/components/ui/RangeSlider';
@@ -63,7 +64,7 @@ export default function SchoolsPage() {
     }
   }, [bounds]);
 
-  const { data: schools, isLoading } = useQuery({
+  const { data: schools, isLoading, isError, refetch } = useQuery({
     queryKey: ['schools', search, uf, municipio, tipoEscola, localizacao, alunos, media, page],
     queryFn: () => api.listSchools({
       page,
@@ -100,30 +101,10 @@ export default function SchoolsPage() {
   }, [municipio, municipios]);
 
   return (
-    <div className="min-h-screen">
-      {/* Page Header */}
-      <div className="bg-white border-b border-slate-200 sticky top-0 z-20">
-        <div className="px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 bg-[#E9F8FE] rounded-xl flex items-center justify-center">
-                <SchoolIcon className="h-5 w-5 text-[#28B7ED]" />
-              </div>
-              <div>
-                <h1 className="text-xl font-bold text-slate-900">Escolas</h1>
-                <p className="text-sm text-slate-500">Busque e filtre escolas por nome, estado, município ou faixa de notas</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-3">
-              <button className="p-2 hover:bg-slate-100 rounded-lg transition-colors">
-                <Bell className="h-5 w-5 text-slate-600" />
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="p-6 space-y-6">
+    <div className="x-page">
+      <h1>Ranking de escolas</h1>
+      <p className="mt-2 text-sm text-slate-600">Filtre o ranking por nome, localização, rede, participantes ou média. A posição no recorte muda com os filtros.</p>
+      <div className="mt-5 space-y-5">
       {/* Filters */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 space-y-5">
         <div className="flex flex-col gap-4 md:flex-row md:flex-wrap">
@@ -233,7 +214,7 @@ export default function SchoolsPage() {
 
       {/* Results */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-        {!isLoading && schools?.length === 0 ? (
+        {isError ? <p role="alert" className="p-4">Ranking indisponível. <button className="underline" onClick={()=>refetch()}>Tentar novamente</button></p> : !isLoading && schools?.length === 0 ? (
           <EmptyState
             icon={SearchX}
             title="Nenhuma escola encontrada"
@@ -252,7 +233,8 @@ export default function SchoolsPage() {
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
+            {isLoading ? <p className="p-5 md:hidden" role="status">Carregando…</p> : <MobileRanking rows={schools ?? []} offset={(page-1)*limit}/>}
+          <div className="overflow-x-auto max-md:hidden">
               <table className="w-full">
                 <thead className="bg-gray-50">
                   <tr>
@@ -326,11 +308,11 @@ export default function SchoolsPage() {
             </div>
 
             {/* Pagination */}
-            <div className="px-6 py-4 border-t border-gray-200 flex items-center justify-between">
+            <div className="px-2 sm:px-6 py-4 border-t border-gray-200 flex flex-wrap items-center justify-between">
               <button
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page === 1}
-                className="flex items-center gap-1 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex items-center gap-1 px-2 sm:px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <ChevronLeft className="h-4 w-4" />
                 Anterior
@@ -339,7 +321,7 @@ export default function SchoolsPage() {
               <button
                 onClick={() => setPage((p) => p + 1)}
                 disabled={!hasMore}
-                className="flex items-center gap-1 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex items-center gap-1 px-2 sm:px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Próxima
                 <ChevronRight className="h-4 w-4" />

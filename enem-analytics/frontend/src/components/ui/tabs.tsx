@@ -23,13 +23,11 @@ export function Tabs({ tabs, active, onChange, className }: TabsProps) {
       role="tablist"
       aria-label="Seções da escola"
       className={cn(
-        // Estilo "aba-pasta de fichário": a barra é a prateleira (border inferior),
-        // as abas se apoiam nela alinhadas pela base e a ativa sobe um degrau.
-        "flex items-end gap-1.5 overflow-x-auto border-b-2 border-slate-300 px-1",
+        "flex overflow-x-auto border-b border-slate-200 gap-2",
         className
       )}
     >
-      {tabs.map((tab) => {
+      {tabs.map((tab,index) => {
         const isActive = tab.id === active;
         const Icon = tab.icon;
         return (
@@ -39,18 +37,21 @@ export function Tabs({ tabs, active, onChange, className }: TabsProps) {
             aria-selected={isActive}
             aria-controls={`panel-${tab.id}`}
             id={`tab-${tab.id}`}
-            onClick={() => onChange(tab.id)}
+            tabIndex={isActive ? 0 : -1}
+            onKeyDown={event => {
+              const next = {ArrowRight:index+1, ArrowLeft:index-1, Home:0, End:tabs.length-1}[event.key];
+              if (next == null) return;
+              event.preventDefault();
+              const id = tabs[(next+tabs.length)%tabs.length].id;
+              onChange(id);
+              document.getElementById(`tab-${id}`)?.focus();
+            }}
+            onClick={event => {onChange(tab.id);event.currentTarget.scrollIntoView({block:'nearest',inline:'nearest'});}}
             className={cn(
-              "group relative flex items-center gap-2 whitespace-nowrap rounded-t-[11px] border border-b-0 text-sm transition-all",
-              isActive
-                // Ativa: branca, sem borda embaixo (funde com o painel), sobe e quebra a prateleira.
-                ? "z-10 -mb-[2px] overflow-hidden border-slate-300 bg-white px-[18px] py-3 font-semibold text-[#1B2A6B]"
-                // Inativa: recolhida (slate, mais baixa); no hover sobe um degrau e clareia.
-                : "border-slate-200 bg-slate-100 px-4 py-[9px] font-medium text-slate-500 hover:-translate-y-px hover:bg-white hover:text-slate-700"
+              "group flex min-h-12 items-center gap-2 whitespace-nowrap border-b-[3px] px-3 text-sm font-semibold focus-visible:outline-offset-[-3px]",
+              isActive ? "border-sky-600 text-sky-800" : "border-transparent text-slate-600 hover:text-sky-900"
             )}
           >
-            {/* Etiqueta de cor no topo da aba ativa (a "tag" da pasta). */}
-            {isActive && <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-[#139ED3]" />}
             {Icon && (
               <Icon
                 className={cn(

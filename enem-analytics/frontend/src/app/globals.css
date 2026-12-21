@@ -1,27 +1,160 @@
-@import "tailwindcss";
-
+@import 'tailwindcss';
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f5f8fb;
+  --foreground: #102b3e;
+  color-scheme: light;
 }
-
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-geist-sans), sans-serif;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+      env(safe-area-inset-left);
+  }
+  :where(button, summary, select):not(:disabled) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid #0785bc;
+    outline-offset: 2px;
+  }
+  :where(input, select, textarea):focus-visible {
+    box-shadow: 0 0 0 2px #0284c7;
+  }
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+  * {
+    scroll-margin-top: 5rem;
   }
 }
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
-  overflow-x: hidden;
+.x-page {
+  width: 100%;
+  max-width: 82rem;
+  margin-inline: auto;
+  padding: clamp(1rem, 3vw, 2rem);
+}
+.x-page > h1,
+.x-page > div:first-child > h1 {
+  font-weight: 650;
+  color: #061927;
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+}
+.x-figure {
+  font-size: clamp(1.25rem, 2.6vw, 1.75rem);
+  font-weight: 650;
+  line-height: 1.4;
+  color: #061927;
+  letter-spacing: -0.03em;
+}
+.x-control {
+  background: white;
+  color: #12384e;
+  min-height: 2.75rem;
+  min-width: 0;
+  border: 1px solid #c2cfdb;
+  border-radius: 0.625rem;
+  padding: 0.55rem 0.75rem;
+  font-size: 0.875rem;
+}
+.skill-explorer {
+  container-type: inline-size;
+}
+.skill-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(23rem, 46%) 1rem;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 0.95rem 1.5rem;
+}
+.skill-values {
+  display: grid;
+  grid-template-columns: 1fr 6.4rem 6rem;
+  text-align: right;
+  align-items: center;
+  gap: 0.5rem;
+}
+.skill-values small,
+.skill-grid::-webkit-details-marker {
+  display: none;
+}
+.skill-row {
+  border-top: 1px solid #e6ecf2;
+}
+.skill-row[open] > summary {
+  background: #f1faff;
+}
+.skill-row summary:focus-visible {
+  outline-offset: -3px;
+}
+@container (max-width: 49rem) {
+  .skill-grid {
+    grid-template-columns: minmax(0, 1fr) 1rem;
+    gap: 0.65rem;
+    padding: 0.9rem 1rem;
+  }
+  .skill-chevron {
+    grid-area: 1/2;
+  }
+  .skill-values {
+    grid-column: 1/-1;
+    grid-template-columns: 1fr auto;
+    gap: 0.4rem;
+    font-size: 0.875rem;
+    text-align: left;
+  }
+  .skill-values > :first-child {
+    grid-column: 1/-1;
+  }
+  .skill-values small {
+    display: inline;
+    font-size: inherit;
+  }
+  .skill-explorer > div.skill-grid .skill-values {
+    display: none;
+  }
+  .skill-explorer header select {
+    flex-basis: 11rem;
+  }
+}
+@media (max-width: 767px) {
+  input:not([type='range']),
+  textarea,
+  select,
+  .x-control {
+    font-size: 16px;
+    max-width: 100%;
+  }
+  :where(
+    button:not([role='switch']),
+    select,
+    input:not([type='range'], [type='checkbox'], [type='radio'])
+  ) {
+    min-height: 44px;
+  }
+  .x-page {
+    padding-inline: 0.875rem;
+  }
+  .x-page h1 {
+    overflow-wrap: anywhere;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::after,
+  *::before {
+    scroll-behavior: auto !important;
+    transition-duration: 0s !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }

@@ -20,7 +20,6 @@ import {
   Users,
   UserPlus,
   Sparkles,
-  Crown,
   MessageCircle,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -395,10 +394,10 @@ export default function Sidebar({
     <>
       <aside
         className={cn(
-          "fixed left-0 top-0 z-40 h-screen bg-slate-950 text-white flex flex-col transition-all duration-300 ease-in-out border-r border-slate-800",
+          "fixed left-0 top-0 z-40 h-dvh bg-[#061927] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-white flex flex-col transition-all duration-300 ease-in-out border-r border-slate-800",
           // Mobile: drawer com largura cheia, escondido por padrão (desliza pela esquerda).
           "w-56",
-          mobileOpen ? "translate-x-0" : "-translate-x-full",
+          mobileOpen ? "translate-x-0" : "-translate-x-full max-md:invisible",
           // Desktop (md+): sempre visível e com largura controlada pelo colapso.
           "md:translate-x-0",
           collapsed ? "md:w-16" : "md:w-56"
@@ -407,7 +406,7 @@ export default function Sidebar({
         {/* Close button (mobile drawer only) */}
         <button
           onClick={onMobileClose}
-          className="md:hidden absolute top-3 right-3 h-8 w-8 bg-slate-800 hover:bg-slate-700 rounded-lg flex items-center justify-center border border-slate-700 transition-colors"
+          className="md:hidden absolute top-3 right-3 h-11 w-11 bg-slate-800 hover:bg-slate-700 rounded-lg flex items-center justify-center border border-slate-700 transition-colors"
           aria-label="Fechar menu"
         >
           <X className="h-4 w-4 text-slate-300" />
@@ -419,13 +418,11 @@ export default function Sidebar({
             "flex items-center gap-3 transition-all",
             collapsed ? 'justify-center w-full' : ''
           )}>
-            <div className="h-9 w-9 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center flex-shrink-0 shadow-lg shadow-blue-500/20">
-              <Crown className="h-5 w-5 text-white" />
-            </div>
+            <Image src="/logo-x.png" alt="XTRI" width={36} height={36} className="rounded-lg bg-white p-1"/>
             {!collapsed && (
               <div className="overflow-hidden">
-                <span className="text-base font-bold bg-gradient-to-r from-white to-slate-300 bg-clip-text text-transparent">X-TRI</span>
-                <span className="text-[10px] text-slate-500 block -mt-0.5">Analytics</span>
+                <span className="text-base font-bold text-white">XTRI</span>
+                <span className="text-xs text-slate-300 block -mt-0.5">Ranking ENEM</span>
               </div>
             )}
           </div>
@@ -433,7 +430,7 @@ export default function Sidebar({
 
         {/* Toggle Button */}
         <button
-          onClick={() => setCollapsed(!collapsed)}
+          aria-label={collapsed ? "Expandir menu" : "Recolher menu"} onClick={() => setCollapsed(!collapsed)}
           className="hidden md:flex absolute -right-3 top-20 h-6 w-6 bg-slate-800 hover:bg-slate-700 rounded-full items-center justify-center border border-slate-700 transition-colors shadow-lg"
         >
           {collapsed ? (
@@ -558,7 +555,7 @@ export default function Sidebar({
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-xs font-medium text-white truncate">{user.nome_escola || 'Usuário'}</p>
-                <p className="text-[10px] text-slate-500 truncate">{user.email}</p>
+                <p className="text-xs text-slate-300 truncate">{user.email}</p>
               </div>
             </div>
           </div>
