@@ -1,3 +1,4 @@
+import type { Skill, SkillReport } from './skill-evidence';
 import { supabase } from './supabase';
 
 // API URL from environment variable (Fly.io backend - updated)
@@ -211,7 +212,11 @@ export interface DiagnosisResult {
   area_analysis: AreaAnalysis[];
   priority_areas: AreaAnalysis[];
   strengths: AreaAnalysis[];
+  skill_evidence?: 'observed' | 'unavailable' | 'insufficient' | 'not_applicable';
+  comparable_skills?: number;
   skill_gaps: {
+    source?: 'observed';
+    observed_school?: number;
     skill_code: string;
     area: string;
     skill_number: number;
@@ -671,7 +676,7 @@ async function fetchAPI<T>(endpoint: string, options?: RequestInit): Promise<T> 
       } catch {
         // Ignore JSON parse errors
       }
-      throw new Error(errorMessage);
+      throw Object.assign(new Error(errorMessage), { status: response.status });
     }
 
     if (response.status === 204) {
@@ -977,35 +982,20 @@ export const api = {
     return fetchAPI<{
       ano: number;
       total: number;
-      skills: { area: string; skill_num: number; performance: number; descricao: string }[];
+      skills: Skill[];
     }>(`/api/schools/skills/all?${params}`);
   },
 
-  getSchoolSkills: (codigo_inep: string, limit = 10) =>
-    fetchAPI<{
-      codigo_inep: string;
-      ano: number;
-      total_skills: number;
-      worst_overall: {
-        area: string;
-        skill_num: number;
-        performance: number;
-        national_avg: number | null;
-        diff: number | null;
-        descricao: string;
-        status: 'above' | 'below' | 'equal';
-      }[];
-      by_area: Record<string, {
-        skill_num: number;
-        performance: number;
-        national_avg: number | null;
-        diff: number | null;
-        descricao: string;
-        status: 'above' | 'below' | 'equal';
-      }[]>;
-    }>(`/api/schools/${codigo_inep}/skills?limit=${limit}`),
+  getSchoolSkills: async (codigo_inep: string, limit = 30, ano?: number) => {
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (ano != null) params.set('ano', String(ano));
+    const result = await fetchAPI<SkillReport>(`/api/schools/${codigo_inep}/skills?${params}`);
+    if (result.codigo_inep !== codigo_inep || !Number.isInteger(result.ano) || (ano != null && result.ano !== ano)) {
+      throw new Error('Indicadores incompatíveis com a escola ou edição solicitada.');
+    }
+    return result;
+  },
 
-  // ML APIs - Predictions
   getPredictions: (codigo_inep: string, target_year?: number) => {
     const params = new URLSearchParams();
     if (typeof target_year === 'number') params.set('target_year', String(target_year));

@@ -22,37 +22,28 @@ export function RangeSlider({ min, max, step = 1, value, onChange, formatValue }
   return (
     <div className="w-full select-none">
       <div className="relative h-10">
-        {/* value bubbles */}
-        <span
-          className="pointer-events-none absolute top-0 z-30 -translate-x-1/2 whitespace-nowrap rounded-md bg-[#1B2A6B] px-2 py-0.5 text-xs font-bold text-white"
-          style={{ left: `${loPct}%` }}
-        >
-          {fmt(lo)}
-        </span>
-        <span
-          className="pointer-events-none absolute top-0 z-30 -translate-x-1/2 whitespace-nowrap rounded-md bg-[#1B2A6B] px-2 py-0.5 text-xs font-bold text-white"
-          style={{ left: `${hiPct}%` }}
-        >
-          {fmt(hi)}
-        </span>
+        <div className="flex justify-between gap-1 text-xs font-semibold tabular-nums text-sky-900">
+          <span>Mín. {fmt(lo)}</span>
+          <span>Máx. {fmt(hi)}</span>
+        </div>
         {/* track */}
         <div className="absolute top-7 h-1.5 w-full rounded-full bg-slate-200" />
         <div
-          className="absolute top-7 h-1.5 rounded-full bg-[#1B2A6B]"
+          className="absolute top-7 h-1.5 rounded-full bg-[#086996]"
           style={{ left: `${loPct}%`, width: `${Math.max(hiPct - loPct, 0)}%` }}
         />
         {/* dual range inputs */}
         <input
           type="range" min={min} max={max} step={step} value={lo}
           onChange={(e) => setLo(Number(e.target.value))}
-          className="xtri-range absolute top-[1.4rem] w-full"
+          className="xtri-range absolute top-[1.18rem] w-full"
           style={{ zIndex: lo >= hi ? 25 : 20 }}
           aria-label="Mínimo"
         />
         <input
           type="range" min={min} max={max} step={step} value={hi}
           onChange={(e) => setHi(Number(e.target.value))}
-          className="xtri-range absolute top-[1.4rem] w-full"
+          className="xtri-range absolute top-[1.18rem] w-full"
           style={{ zIndex: 24 }}
           aria-label="Máximo"
         />
@@ -78,7 +69,7 @@ export function RangeSlider({ min, max, step = 1, value, onChange, formatValue }
           height: 18px;
           width: 18px;
           border-radius: 9999px;
-          background: #1b2a6b;
+          background: #086996;
           border: 3px solid #ffffff;
           box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
           cursor: pointer;
@@ -88,7 +79,7 @@ export function RangeSlider({ min, max, step = 1, value, onChange, formatValue }
           height: 18px;
           width: 18px;
           border-radius: 9999px;
-          background: #1b2a6b;
+          background: #086996;
           border: 3px solid #ffffff;
           box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
           cursor: pointer;
