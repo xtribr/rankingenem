@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 class ENEMPreprocessor:
     """Preprocessor for ENEM school data - creates features for ML models"""
 
-    def __init__(self, data_path: str = None):
+    def __init__(self, data_path: str = None, *, skills_year: Optional[int] = None):
         if data_path is None:
             data_path = Path(__file__).parent.parent / "data"
         self.data_path = Path(data_path)
@@ -35,10 +35,10 @@ class ENEMPreprocessor:
         self.source_files: Dict[str, Optional[Path]] = {}
         self.source_years: Dict[str, Optional[int]] = {}
         self._provenance_cache: Dict[bool, Dict[str, Dict[str, Any]]] = {}
-        self._load_data()
+        self._load_data(skills_year)
         self._compute_tri_mappings()
 
-    def _load_data(self):
+    def _load_data(self, skills_year=None):
         """Load all required datasets"""
         # Main ENEM data
         enem_file = find_latest_enem_results_file(self.data_path)
@@ -50,7 +50,12 @@ class ENEMPreprocessor:
         print(f"Loaded {len(self.df)} ENEM records")
 
         # National skills data
-        skills_file = find_latest_skills_file(self.data_path)
+        if skills_year is None:
+            skills_file = find_latest_skills_file(self.data_path)
+        else:
+            skills_file = self.data_path / f"habilidades_{skills_year}.csv"
+            if not skills_file.is_file():
+                raise FileNotFoundError(skills_file)
         if skills_file and skills_file.exists():
             self.skills_df = pd.read_csv(skills_file)
             self.source_years["national_skills"] = get_latest_year_from_df(self.skills_df)

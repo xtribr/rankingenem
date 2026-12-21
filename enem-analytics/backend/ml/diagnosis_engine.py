@@ -8,9 +8,9 @@ import numpy as np
 from pathlib import Path
 from typing import Dict, List, Optional
 
+from data.skill_evidence import comparable_national
 from data.year_resolver import (
     find_latest_enem_results_file,
-    find_latest_skills_file,
     get_latest_year_from_df,
 )
 from ml.content_bridge import infer_content_gaps
@@ -42,15 +42,12 @@ class DiagnosisEngine:
             data_dir = Path(__file__).parent.parent / "data"
         self.data_dir = Path(data_dir)
 
-        # Load skill averages (national)
-        self.skill_averages = self._load_skill_averages()
-
-        # Load school data
         self.df = self._load_school_data()
         self.latest_year = get_latest_year_from_df(self.df)
-
-        # Compute area statistics
-        self.area_stats = self._compute_area_stats()
+        self._skills_by_year = {}
+        self._stats_by_year = {}
+        self.skill_averages = self._load_skill_averages(self.latest_year)
+        self.area_stats = self._compute_area_stats(self.latest_year)
 
         # Content (GLiNER-extracted) for content-gap inference. Optional.
         self.tri_content_df = self._load_tri_content()
@@ -73,21 +70,17 @@ class DiagnosisEngine:
             top_n=5,
         )
 
-    def _load_skill_averages(self) -> Dict[str, float]:
-        """Load national skill averages from the latest available skills file."""
-        path = find_latest_skills_file(self.data_dir)
-        if path is None or not path.exists():
-            return {}
-
-        df = pd.read_csv(path)
-
-        averages = {}
-        for _, row in df.iterrows():
-            skill_code = f"{row['area']}_H{int(row['skill_num'])}"
-            # Convert from 0-1 to 0-100 percentage
-            averages[skill_code] = row['performance'] * 100
-
-        return averages
+    def _load_skill_averages(self, year: int) -> Dict[str, float]:
+        if year not in self._skills_by_year:
+            path = self.data_dir / f'habilidades_{year}.csv'
+            if not path.is_file():
+                return {}
+            df = comparable_national(pd.read_csv(path))
+            self._skills_by_year[year] = {
+                f'{row.area}_H{int(row.skill_num)}': row.performance * 100
+                for row in df.itertuples() if row.ano == year
+            }
+        return self._skills_by_year[year]
 
     def _load_school_data(self) -> pd.DataFrame:
         """Load ENEM school data"""
@@ -99,12 +92,14 @@ class DiagnosisEngine:
         df['codigo_inep'] = df['codigo_inep'].astype(str)
         return df
 
-    def _compute_area_stats(self) -> Dict[str, Dict]:
+    def _compute_area_stats(self, year: int) -> Dict[str, Dict]:
         """Compute statistics for each area"""
-        if len(self.df) == 0 or self.latest_year is None:
+        if len(self.df) == 0 or year is None:
             return {}
 
-        df_latest = self.df[self.df['ano'] == self.latest_year]
+        if year in self._stats_by_year:
+            return self._stats_by_year[year]
+        df_latest = self.df[self.df['ano'] == year]
 
         stats = {}
         for area, col in self.AREA_TO_TRI.items():
@@ -119,6 +114,7 @@ class DiagnosisEngine:
                     'p90': values.quantile(0.90)
                 }
 
+        self._stats_by_year[year] = stats
         return stats
 
     def get_school_info(self, codigo_inep: str) -> Optional[Dict]:
@@ -144,18 +140,12 @@ class DiagnosisEngine:
             return self.area_stats
 
         porte = school_info.get('porte')
-        if not porte:
-            return self.area_stats
-
-        analysis_year = school_info.get('ano') or self.latest_year
-        if analysis_year is None:
-            return self.area_stats
-
-        df_latest = self.df[self.df['ano'] == analysis_year]
-        peers = df_latest[df_latest['porte'] == porte]
-
+        analysis_year = school_info['ano']
+        if not porte or 'porte' not in self.df:
+            return self._compute_area_stats(analysis_year)
+        peers = self.df[(self.df.ano == analysis_year) & (self.df.porte == porte)]
         if len(peers) < 30:
-            return self.area_stats
+            return self._compute_area_stats(analysis_year)
 
         stats = {}
         for area, col in self.AREA_TO_TRI.items():
@@ -196,7 +186,7 @@ class DiagnosisEngine:
 
         # Get peer and national stats
         peer_stats = self.get_peer_stats(codigo_inep)
-        national_stats = self.area_stats
+        national_stats = self._compute_area_stats(school_info['ano'])
 
         # Analyze each area
         area_analysis = []
@@ -274,8 +264,9 @@ class DiagnosisEngine:
         else:
             overall_health = 'critical'
 
-        # Get skill-level data if available
-        skill_gaps = self._get_skill_gaps(area_analysis)
+        # A nota da área não demonstra exposição da escola a itens específicos.
+        # Desde 2025, usar apenas comparações observadas em /schools/{codigo}/skills.
+        skill_gaps = [] if school_info['ano'] >= 2025 else self._get_skill_gaps(area_analysis, school_info['ano'])
 
         # Content-level gaps per area (named conceitos at the school's TRI band).
         content_gaps = {
@@ -305,9 +296,10 @@ class DiagnosisEngine:
             }
         }
 
-    def _get_skill_gaps(self, area_analysis: List[Dict]) -> List[Dict]:
+    def _get_skill_gaps(self, area_analysis: List[Dict], year: int) -> List[Dict]:
         """Get skill-level gaps based on national averages"""
-        if not self.skill_averages:
+        averages = self._load_skill_averages(year)
+        if not averages:
             return []
 
         gaps = []
@@ -319,7 +311,7 @@ class DiagnosisEngine:
             # Use area z-score to estimate skill performance
             z_score = area_info['z_score']
 
-            for skill_code, national_avg in self.skill_averages.items():
+            for skill_code, national_avg in averages.items():
                 if skill_code.startswith(area + '_H'):
                     try:
                         skill_num = int(skill_code.split('_H')[1])

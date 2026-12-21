@@ -87,7 +87,8 @@ class ENEMPredictionModel:
         if preprocessor is not None:
             self.preprocessor = preprocessor
         if self.preprocessor is None:
-            self.preprocessor = ENEMPreprocessor()
+            # Preserve the deployed inference inputs until the next model promotion.
+            self.preprocessor = ENEMPreprocessor(skills_year=2024)
         return self.preprocessor
 
     def get_latest_data_year(self) -> int:
