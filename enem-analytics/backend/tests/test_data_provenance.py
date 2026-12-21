@@ -23,8 +23,13 @@ def test_current_sources_are_explicit_and_year_compatible(preprocessor):
     assert provenance["enem_results"]["year"] == 2025
     assert provenance["national_skills"]["file"] == "habilidades_2025.csv"
     assert provenance["national_skills"]["year"] == 2025
-    assert provenance["school_skills"]["file"] == "school_skills_2025.csv"
-    assert provenance["school_skills"]["schema"] == "granular_by_skill"
+    # O CSV granular é opcional e não é versionado nem distribuído na imagem.
+    if (DATA_DIR / "school_skills_2025.csv").exists():
+        assert provenance["school_skills"]["file"] == "school_skills_2025.csv"
+        assert provenance["school_skills"]["schema"] == "granular_by_skill"
+    else:
+        assert provenance["school_skills"]["file"] == "desempenho_habilidades_2024.csv"
+        assert provenance["school_skills"]["schema"] == "legacy_school_summary"
     assert provenance["school_skills"]["used_in_features"] is False
     assert preprocessor.validate_training_sources() == []
 
@@ -74,3 +79,11 @@ def test_prediction_audit_report_includes_data_provenance(tmp_path):
     report = json.loads(report_path.read_text(encoding="utf-8"))
 
     assert report["data_provenance"] == manifest
+
+
+def test_current_inference_retains_previous_national_reference():
+    model = ENEMPredictionModel()
+    current = model._ensure_preprocessor()
+    assert current.source_files['national_skills'].name == 'habilidades_2024.csv'
+    assert current.source_years['national_skills'] == 2024
+    assert model._ensure_preprocessor() is current

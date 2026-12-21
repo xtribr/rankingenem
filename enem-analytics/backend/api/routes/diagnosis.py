@@ -9,6 +9,8 @@ from typing import Dict, List, Optional, Any
 from pathlib import Path
 
 from ml.diagnosis_engine import DiagnosisEngine
+from api.observed_skills import enrich_diagnosis
+from starlette.concurrency import run_in_threadpool
 from api.auth.authorization import get_authorized_school_user
 from api.auth.supabase_dependencies import UserProfile, get_current_admin
 
@@ -237,6 +239,7 @@ async def get_area_diagnosis(
     if not area_info:
         raise HTTPException(status_code=404, detail=f"Area {area} not found for school")
 
+    diagnosis = await run_in_threadpool(enrich_diagnosis, diagnosis, area_normalized)
     # Get skill gaps for this area
     area_skill_gaps = [
         s for s in diagnosis.get('skill_gaps', [])
@@ -249,6 +252,7 @@ async def get_area_diagnosis(
         'area_name': area_info['area_name'],
         'analysis': area_info,
         'skill_gaps': area_skill_gaps,
+        'skill_evidence': diagnosis.get('skill_evidence', 'legacy'),
         'peer_comparison': diagnosis['peer_comparison']
     }
 
@@ -278,4 +282,4 @@ async def get_diagnosis(
     if 'error' in diagnosis:
         raise HTTPException(status_code=404, detail=diagnosis['error'])
 
-    return diagnosis
+    return await run_in_threadpool(enrich_diagnosis, diagnosis)

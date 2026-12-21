@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from typing import Optional
 
+from api import health
 from api.routes import schools, predictions, diagnosis, clusters, recommendations, tri_lists, gliner_insights, contact, oracle, redacao
 from api.auth import router as auth_router
 from api.auth.signup import router as signup_router
@@ -63,6 +64,10 @@ app.add_middleware(
     allow_origin_regex=r"https://(frontend-[a-z0-9-]+\.vercel\.app|xtri-provas\.vercel\.app)",
 )
 
+app.state.readiness = health.Readiness()
+app.middleware('http')(health.monitor)
+app.include_router(health.router)
+
 # Include routers
 app.include_router(auth_router, tags=["Authentication"])
 app.include_router(signup_router, tags=["Cadastro"])
@@ -89,12 +94,6 @@ async def root():
             "docs": "/docs"
         }
     }
-
-
-@app.get("/health")
-async def health():
-    """Health check endpoint for container orchestration."""
-    return {"status": "healthy", "service": "enem-analytics-api"}
 
 
 @app.get("/api/stats")
