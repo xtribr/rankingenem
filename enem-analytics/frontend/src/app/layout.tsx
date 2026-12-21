@@ -14,6 +14,8 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+export const viewport = { width:'device-width', initialScale:1, viewportFit:'cover', themeColor:'#061927' };
+
 export const metadata: Metadata = {
   metadataBase: new URL("https://app.rankingenem.com"),
   title: {

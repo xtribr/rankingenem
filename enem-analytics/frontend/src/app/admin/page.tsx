@@ -82,14 +82,14 @@ export default function AdminPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap gap-3 items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Painel Administrativo</h1>
           <p className="text-gray-500">Bem-vindo, {user?.nome_escola}</p>
         </div>
         <Link
           href="/admin/users"
-          className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-sky-400 to-orange-500 text-white font-medium rounded-xl hover:from-sky-500 hover:to-orange-600 transition-all shadow-lg"
+          className="inline-flex items-center gap-2 px-4 py-2 bg-sky-800 text-white font-medium rounded-xl hover:from-sky-500 hover:to-orange-600 transition-all shadow-lg"
         >
           <UserPlus className="h-5 w-5" />
           Gerenciar Usuários

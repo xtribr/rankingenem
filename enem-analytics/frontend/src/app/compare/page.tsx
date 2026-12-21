@@ -1,4 +1,5 @@
 'use client';
+import { SkillComparison } from '@/components/skills/SkillComparison';
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -37,8 +38,6 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  RadialBarChart,
-  RadialBar,
   BarChart,
   Bar,
 } from 'recharts';
@@ -106,7 +105,7 @@ export default function ComparePage() {
     enabled: !!school1 && !!school2,
   });
 
-  const { data: diagnosisComparison, isLoading: loadingDiagnosis, isError: diagnosisError, error: diagnosisErrorMsg } = useQuery({
+  const { data: rawDiagnosis, isLoading: loadingDiagnosis, isError: diagnosisError, error: diagnosisErrorMsg } = useQuery({
     queryKey: ['diagnosis-compare', school1, school2],
     queryFn: () => api.compareDiagnosis(school1!, school2!),
     enabled: !!school1 && !!school2,
@@ -124,27 +123,29 @@ export default function ComparePage() {
     enabled: !!school2,
   });
 
+  const commonYear = comparison?.common_years?.length ? Math.max(...comparison.common_years) : undefined;
+  const diagnosisComparison = rawDiagnosis && commonYear && rawDiagnosis.school_1.info.ano === commonYear && rawDiagnosis.school_2.info.ano === commonYear ? rawDiagnosis : undefined;
   const isLoading = comparing || loadingDiagnosis;
 
   // Helpers
   const getLatestScore = (history: typeof history1) => {
     if (!history?.history || history.history.length === 0) return null;
-    return history.history[history.history.length - 1].nota_media;
+    return history.history.find(row => row.ano === commonYear)?.nota_media ?? null;
   };
 
   const getLatestRanking = (history: typeof history1) => {
     if (!history?.history || history.history.length === 0) return null;
-    return history.history[history.history.length - 1].ranking_brasil;
+    return history.history.find(row => row.ano === commonYear)?.ranking_brasil ?? null;
   };
 
   const getLatestRankingUF = (history: typeof history1) => {
     if (!history?.history || history.history.length === 0) return null;
-    return history.history[history.history.length - 1].ranking_uf;
+    return history.history.find(row => row.ano === commonYear)?.ranking_uf ?? null;
   };
 
   const calculateTrend = (history: typeof history1) => {
     if (!history?.history || history.history.length < 2) return null;
-    const validYears = history.history.filter(h => h.nota_media !== null);
+    const validYears = history.history.filter(h => h.nota_media !== null && comparison?.common_years.includes(h.ano));
     if (validYears.length < 2) return null;
     const firstScore = validYears[0].nota_media!;
     const lastScore = validYears[validYears.length - 1].nota_media!;
@@ -194,11 +195,11 @@ export default function ComparePage() {
         const [projection, redacao, skills] = await Promise.all([
           collectProjectionRows(school1, school2, areaCodes),
           collectRedacaoRows(school1, school2),
-          collectSkills(school1, school2),
+          collectSkills(school1, school2, reportData.baseYear),
         ]);
         if (projection.length) reportData.projection = projection;
         if (redacao.length) reportData.redacaoCompetencias = redacao;
-        if (skills.a.length || skills.b.length) reportData.skills = skills;
+        reportData.skills = skills;
       } catch (e) {
         // Seções avançadas falharam — registra e sinaliza (não silenciar); o PDF
         // imprime um aviso de que essas seções foram omitidas.
@@ -228,8 +229,8 @@ export default function ComparePage() {
   // Prepare chart data with anonymous labels
   const evolutionData = comparison?.comparison?.map(year => ({
     ano: year.ano,
-    [displayLabel1]: year.escola1?.nota_media || null,
-    [displayLabel2]: year.escola2?.nota_media || null,
+    [displayLabel1]: year.escola1?.nota_media ?? null,
+    [displayLabel2]: year.escola2?.nota_media ?? null,
   })) || [];
 
   const areaData = diagnosisComparison?.area_comparison?.map(area => ({
@@ -239,27 +240,14 @@ export default function ComparePage() {
     diff: area.difference,
   })) || [];
 
-  // Calculate satisfaction-like metric (performance vs potential)
-  const school1Score = getLatestScore(history1) || 0;
-  const school2Score = getLatestScore(history2) || 0;
-  const maxPossible = 1000;
-  const school1Pct = Math.round((school1Score / maxPossible) * 100);
-  const school2Pct = Math.round((school2Score / maxPossible) * 100);
-
-  const radialData1 = [
-    { name: 'score', value: school1Pct, fill: COLORS.blue },
-  ];
-  const radialData2 = [
-    { name: 'score', value: school2Pct, fill: COLORS.green },
-  ];
-
+  const school1Score = getLatestScore(history1);
+  const school2Score = getLatestScore(history2);
   return (
-    <div className="min-h-screen" style={{ background: 'linear-gradient(135deg, #faf5ff 0%, #f0f9ff 50%, #f0fdf4 100%)' }}>
-      <div className="max-w-7xl mx-auto px-6 py-8">
-
+    <div className="min-h-screen">
+      <div className="x-page">
         {/* Header */}
         <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900" style={{ fontFamily: 'system-ui' }}>
+          <h1 className="text-3xl font-bold text-gray-900">
             Comparar Escolas
           </h1>
           <p className="text-gray-500 mt-1">
@@ -282,7 +270,7 @@ export default function ComparePage() {
               <input
                 type="text"
                 placeholder="Digite para buscar..."
-                value={search1}
+                aria-label="Buscar escola 1" value={search1}
                 onChange={(e) => {
                   setSearch1(e.target.value);
                   if (school1) setSchool1(null);
@@ -338,7 +326,7 @@ export default function ComparePage() {
               <input
                 type="text"
                 placeholder="Digite para buscar..."
-                value={search2}
+                aria-label="Buscar escola 2" value={search2}
                 onChange={(e) => {
                   setSearch2(e.target.value);
                   if (school2) setSchool2(null);
@@ -423,8 +411,9 @@ export default function ComparePage() {
               </div>
             )}
 
+            <h2 className="text-lg font-semibold">{commonYear ? `Última edição em comum · ENEM ${commonYear}` : 'Sem edição em comum'}</h2>
             {/* KPI Cards Row */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 min-[450px]:grid-cols-2 xl:grid-cols-4 gap-4">
               {/* School 1 Score */}
               <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
                 <div className="flex items-center gap-3">
@@ -483,7 +472,7 @@ export default function ComparePage() {
               <div className="flex items-center gap-3">
                 <button
                   onClick={handleExportPdf}
-                  disabled={isPdfExporting}
+                  disabled={isPdfExporting || !diagnosisComparison || school1===school2}
                   className="flex items-center gap-2 px-4 py-2 rounded-xl text-white transition-colors disabled:cursor-not-allowed disabled:opacity-60"
                   style={{ backgroundColor: COLORS.purple }}
                 >
@@ -506,8 +495,10 @@ export default function ComparePage() {
               )}
             </div>
 
+            {commonYear && school1 && school2 && school1 !== school2 ? <SkillComparison a={school1} b={school2} year={commonYear}/> : <p>Selecione escolas distintas com uma edição em comum.</p>}
+            {rawDiagnosis && !diagnosisComparison && <p>As edições do diagnóstico não coincidem. Relatório e análise por área indisponíveis.</p>}
             {/* Main Charts Row */}
-            <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-3">
+            <div className="min-w-0">
 
               {/* Evolution Chart - Takes 2 columns */}
               <div className="min-w-0 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm lg:col-span-2">
@@ -577,64 +568,6 @@ export default function ComparePage() {
                 </div>
               </div>
 
-              {/* Radial Progress Charts */}
-              <div className="min-w-0 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="font-semibold text-gray-800">Aproveitamento</h3>
-                </div>
-
-                {/* School 1 Radial */}
-                <div className="relative mb-2 h-36 min-h-[9rem] w-full min-w-0">
-                  <ResponsiveContainer width="100%" height={144} minWidth={0}>
-                    <RadialBarChart
-                      cx="50%"
-                      cy="50%"
-                      innerRadius="60%"
-                      outerRadius="90%"
-                      barSize={12}
-                      data={radialData1}
-                      startAngle={180}
-                      endAngle={0}
-                    >
-                      <RadialBar
-                        background={{ fill: '#f3f4f6' }}
-                        dataKey="value"
-                        cornerRadius={10}
-                      />
-                    </RadialBarChart>
-                  </ResponsiveContainer>
-                  <div className="absolute inset-0 flex flex-col items-center justify-center">
-                    <span className="text-3xl font-bold" style={{ color: COLORS.blue }}>{school1Pct}%</span>
-                    <span className="text-xs text-gray-500">Escola 1</span>
-                  </div>
-                </div>
-
-                {/* School 2 Radial */}
-                <div className="relative h-36 min-h-[9rem] w-full min-w-0">
-                  <ResponsiveContainer width="100%" height={144} minWidth={0}>
-                    <RadialBarChart
-                      cx="50%"
-                      cy="50%"
-                      innerRadius="60%"
-                      outerRadius="90%"
-                      barSize={12}
-                      data={radialData2}
-                      startAngle={180}
-                      endAngle={0}
-                    >
-                      <RadialBar
-                        background={{ fill: '#f3f4f6' }}
-                        dataKey="value"
-                        cornerRadius={10}
-                      />
-                    </RadialBarChart>
-                  </ResponsiveContainer>
-                  <div className="absolute inset-0 flex flex-col items-center justify-center">
-                    <span className="text-3xl font-bold" style={{ color: COLORS.green }}>{school2Pct}%</span>
-                    <span className="text-xs text-gray-500">Escola 2</span>
-                  </div>
-                </div>
-              </div>
             </div>
 
             {/* Second Row - Performance by Area & Bar Chart (requires diagnosis data) */}
