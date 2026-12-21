@@ -131,9 +131,7 @@ async def get_top_potential_improvers(
     """
     model = get_prediction_model()
 
-    if model.preprocessor is None:
-        from ml.preprocessor import ENEMPreprocessor
-        model.preprocessor = ENEMPreprocessor()
+    model._ensure_preprocessor()
 
     latest_data_year = model.get_latest_data_year()
     latest_year_df = model.preprocessor.df[model.preprocessor.df['ano'] == latest_data_year].copy()
@@ -214,9 +212,7 @@ async def get_prediction_comparison(
         raise HTTPException(status_code=404, detail=str(e))
 
     # Get historical data
-    if model.preprocessor is None:
-        from ml.preprocessor import ENEMPreprocessor
-        model.preprocessor = ENEMPreprocessor()
+    model._ensure_preprocessor()
 
     school_df = model.preprocessor.df[
         model.preprocessor.df['codigo_inep'] == codigo_inep
@@ -306,9 +302,7 @@ async def get_tri_based_prediction_analysis(
     """
     model = get_prediction_model()
 
-    if model.preprocessor is None:
-        from ml.preprocessor import ENEMPreprocessor
-        model.preprocessor = ENEMPreprocessor()
+    model._ensure_preprocessor()
 
     preprocessor = model.preprocessor
 
@@ -519,9 +513,7 @@ async def get_area_projection(
 
     model = get_prediction_model()
 
-    if model.preprocessor is None:
-        from ml.preprocessor import ENEMPreprocessor
-        model.preprocessor = ENEMPreprocessor()
+    model._ensure_preprocessor()
 
     preprocessor = model.preprocessor
     area_lower = area.lower()
