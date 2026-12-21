@@ -1,0 +1,121 @@
+ano,area,skill_num,performance,n_avaliacoes,n_acertos,n_participantes,n_itens,limite_inf_95,limite_sup_95,abaixo_corte,item_unico,descricao
+2025,CH,1,0.301864,2309333,697104,1154711,3,0.3006,0.303128,False,False,Compreender a produção e o papel histórico das instituições sociais
+2025,CH,2,0.229811,1154800,265386,1154711,3,0.228547,0.231075,False,False,Analisar a atuação dos movimentos sociais na transformação da realidade
+2025,CH,3,0.493428,1154800,569811,1154711,3,0.492164,0.494692,False,False,Compreender conflitos gerados pela diversidade cultural
+2025,CH,4,0.3379,2309333,780324,1154711,3,0.336636,0.339164,False,False,Avaliar relações de poder entre grupos sociais
+2025,CH,5,0.569615,1154711,657741,1154711,2,0.568351,0.570879,False,False,Identificar transformações territoriais e paisagens
+2025,CH,6,0.413423,1154622,477347,1154622,1,0.412159,0.414687,False,True,Compreender processos de formação do Estado brasileiro
+2025,CH,7,0.33132,2309422,765157,1154711,4,0.330056,0.332584,False,False,Analisar o papel da mídia na sociedade contemporânea
+2025,CH,8,0.497899,1154711,574929,1154711,2,0.496635,0.499162,False,False,Compreender fatores que contribuíram para revoluções históricas
+2025,CH,9,0.411367,1154711,475010,1154711,2,0.410103,0.412631,False,False,Analisar processos migratórios e seus impactos
+2025,CH,10,0.267132,1154889,308508,1154711,4,0.265868,0.268396,False,False,Compreender organizações políticas e sistemas de governo
+2025,CH,11,0.254861,2309422,588581,1154711,4,0.253597,0.256125,False,False,Analisar desigualdades sociais e seus determinantes
+2025,CH,12,0.217532,2309333,502354,1154711,3,0.216268,0.218796,False,False,Compreender processo de urbanização e problemas urbanos
+2025,CH,13,0.193673,1154800,223654,1154711,3,0.192409,0.194937,False,False,Avaliar impactos da globalização econômica e cultural
+2025,CH,14,0.467249,1154800,539579,1154711,3,0.465985,0.468513,False,False,Analisar formação e caracterização de blocos econômicos
+2025,CH,15,0.586792,1154889,677680,1154711,4,0.585528,0.588056,False,False,Compreender aspectos geográficos de conflitos contemporâneos
+2025,CH,16,0.310651,1154711,358712,1154711,2,0.309387,0.311915,False,False,Analisar processos de industrialização e impactos
+2025,CH,17,0.392816,1154711,453589,1154711,2,0.391552,0.39408,False,False,Compreender relações entre trabalho e sociedade
+2025,CH,18,0.41981,1154711,484759,1154711,2,0.418546,0.421074,False,False,Analisar períodos históricos do Brasil
+2025,CH,19,0.442664,2309333,1022258,1154711,3,0.4414,0.443928,False,False,Compreender formação cultural brasileira e identidade nacional
+2025,CH,20,0.477778,1154622,551653,1154622,1,0.476514,0.479042,False,True,Avaliar propostas de intervenção em problemas sociais
+2025,CH,21,0.26238,2309333,605923,1154711,3,0.261116,0.263644,False,False,Compreender questões ambientais e desenvolvimento sustentável
+2025,CH,22,0.330785,2309422,763922,1154711,4,0.329521,0.332049,False,False,Analisar a questão agrária brasileira e conflitos no campo
+2025,CH,23,0.42481,3464133,1471600,1154711,6,0.423547,0.426074,False,False,Compreender processos de colonização e descolonização
+2025,CH,24,0.361712,2309333,835313,1154711,3,0.360448,0.362976,False,False,Analisar aspectos do trabalho no mundo contemporâneo
+2025,CH,25,0.316107,2309333,729996,1154711,3,0.314843,0.317371,False,False,Compreender dinâmicas demográficas e suas consequências
+2025,CH,26,0.383687,2309422,886095,1154711,4,0.382423,0.384951,False,False,Analisar a expansão marítima e comercial europeia
+2025,CH,27,0.387685,2309333,895294,1154711,3,0.386421,0.388949,False,False,Compreender processos de independência na América
+2025,CH,28,0.546487,2309422,1262068,1154711,4,0.545223,0.54775,False,False,Analisar regimes autoritários e processos de democratização
+2025,CH,29,0.361879,1154800,417898,1154711,3,0.360615,0.363143,False,False,Compreender a formação dos Estados nacionais
+2025,CH,30,0.339678,1154711,392230,1154711,2,0.338414,0.340942,False,False,Analisar movimentos culturais e artísticos ao longo da história
+2025,CN,1,0.28928,2308740,667872,1154516,2,0.288016,0.290544,False,False,Compreender fenômenos naturais usando conceitos científicos
+2025,CN,2,0.321895,1154711,371696,1154711,2,0.320631,0.323159,False,False,"Associar sistemas físicos, químicos e biológicos a processos naturais"
+2025,CN,3,0.234056,2309422,540535,1154711,4,0.232793,0.23532,False,False,Enfrentar situações-problema usando conhecimentos científicos
+2025,CN,4,0.609492,1154906,703906,1154711,3,0.608228,0.610756,False,False,Compreender o papel da evolução na diversidade biológica
+2025,CN,5,0.204952,2309422,473320,1154711,4,0.203688,0.206216,False,False,Avaliar o impacto de intervenções humanas no ambiente
+2025,CN,6,0.291818,1154906,337022,1154711,3,0.290554,0.293082,False,False,Interpretar experimentos científicos e seus resultados
+2025,CN,7,0.225207,2309422,520098,1154711,4,0.223943,0.226471,False,False,Analisar e compreender conceitos de genética e hereditariedade
+2025,CN,8,0.261015,1154711,301397,1154711,2,0.259751,0.262279,False,False,Compreender processos de transformação de energia
+2025,CN,9,0.160702,1154906,185596,1154711,3,0.159438,0.161966,False,False,Avaliar mudanças de estado físico e transformações químicas
+2025,CN,10,0.703632,1154711,812492,1154711,2,0.702368,0.704896,False,False,Compreender a dinâmica de ecossistemas e cadeias alimentares
+2025,CN,11,0.372866,1154711,430552,1154711,2,0.371602,0.374129,False,False,Analisar fenômenos eletromagnéticos e suas aplicações
+2025,CN,12,0.299416,1162368,348032,1154711,4,0.298148,0.300684,False,False,Compreender processos de obtenção de materiais e substâncias
+2025,CN,13,0.448193,1154906,517621,1154711,3,0.446929,0.449457,False,False,Avaliar propostas de intervenção no meio ambiente
+2025,CN,14,0.292024,1154711,337203,1154711,2,0.29076,0.293288,False,False,Compreender a célula como unidade básica da vida
+2025,CN,15,0.442713,1154711,511205,1154711,2,0.441449,0.443976,False,False,Analisar fenômenos ondulatórios e suas propriedades
+2025,CN,16,0.666405,1155101,769765,1154711,4,0.665141,0.667669,False,False,Compreender processos metabólicos e bioquímicos
+2025,CN,17,0.321147,2309227,741602,1154711,3,0.319883,0.322411,False,False,Avaliar aspectos quantitativos de transformações químicas
+2025,CN,18,0.252613,1154906,291744,1154711,3,0.251349,0.253877,False,False,"Compreender movimento, forças e leis de Newton"
+2025,CN,19,0.167045,1154906,192921,1154711,3,0.165781,0.168309,False,False,Analisar processos de nutrição e digestão
+2025,CN,20,0.16782,2309227,387535,1154711,3,0.166556,0.169084,False,False,Compreender o sistema nervoso e seus processos
+2025,CN,21,0.387046,2309227,893776,1154711,3,0.385782,0.388309,False,False,Analisar fenômenos térmicos e termodinâmicos
+2025,CN,22,0.391974,2309422,905233,1154711,4,0.39071,0.393238,False,False,Compreender ciclos biogeoquímicos
+2025,CN,23,0.282006,2309227,651216,1154711,3,0.280742,0.28327,False,False,Avaliar impactos ambientais de atividades humanas
+2025,CN,24,0.27926,2301862,642819,1154516,2,0.277996,0.280525,False,False,Compreender processos de reprodução e desenvolvimento
+2025,CN,25,0.578007,1155101,667656,1154711,4,0.576742,0.579271,False,False,Analisar a relação entre tecnologia e ciência
+2025,CN,26,0.114152,1154711,131812,1154711,2,0.112888,0.115415,False,False,Compreender o funcionamento do sistema imunológico
+2025,CN,27,0.33983,1154711,392406,1154711,2,0.338567,0.341094,False,False,Analisar doenças e medidas de prevenção
+2025,CN,28,0.34265,3463743,1186852,1154711,4,0.341386,0.343914,False,False,Compreender a origem e evolução do universo
+2025,CN,29,0.467231,1154906,539608,1154711,3,0.465967,0.468495,False,False,Analisar o uso de recursos naturais e sustentabilidade
+2025,CN,30,0.545525,1154906,630030,1154711,3,0.544261,0.546789,False,False,Compreender processos de fotossíntese e respiração celular
+2025,LC,1,0.471593,1154800,544596,1154711,3,0.470329,0.472857,False,False,Identificar diferentes linguagens e seus contextos de uso
+2025,LC,2,0.59289,2309333,1369181,1154711,3,0.591626,0.594154,False,False,Reconhecer a função social de diferentes gêneros textuais
+2025,LC,3,0.425634,1154800,491522,1154711,3,0.42437,0.426898,False,False,Analisar relações entre textos e seus contextos
+2025,LC,4,0.533049,2309333,1230987,1154711,3,0.531785,0.534313,False,False,Reconhecer posicionamentos ideológicos em textos
+2025,LC,5,0.505168,1154771,583353,1154711,5,0.503904,0.506432,False,False,Avaliar argumentos em textos de diferentes gêneros
+2025,LC,6,0.620745,1870935,1161373,1154711,6,0.619425,0.622064,False,False,Compreender propostas de intervenção social através de textos
+2025,LC,7,0.549316,1871045,1027795,1154711,6,0.547997,0.550635,False,False,Relacionar linguagens verbal e não verbal
+2025,LC,8,0.195589,876804,171493,438516,4,0.193538,0.19764,False,False,Reconhecer o uso de figuras de linguagem e seus efeitos
+2025,LC,9,0.737001,2309333,1701980,1154711,3,0.735737,0.738265,False,False,Compreender variações linguísticas e seus contextos
+2025,LC,10,0.78006,1154622,900675,1154622,1,0.778797,0.781324,False,True,Analisar recursos expressivos das linguagens artísticas
+2025,LC,11,0.632264,1154800,730138,1154711,3,0.631,0.633527,False,False,Reconhecer estratégias argumentativas em textos
+2025,LC,12,0.50811,2309333,1173395,1154711,3,0.506846,0.509374,False,False,Compreender a função social da literatura
+2025,LC,13,0.473008,1154711,546188,1154711,2,0.471745,0.474272,False,False,Analisar aspectos formais e estruturais de textos
+2025,LC,14,0.319026,1154711,368383,1154711,2,0.317762,0.32029,False,False,Identificar elementos que concorrem para a progressão temática
+2025,LC,15,0.420827,2309422,971868,1154711,4,0.419564,0.422091,False,False,Estabelecer relações entre textos de diferentes gêneros
+2025,LC,16,0.422071,2309422,974740,1154711,4,0.420807,0.423335,False,False,Reconhecer procedimentos de convencimento em textos
+2025,LC,17,0.375904,2309511,868155,1154711,5,0.37464,0.377168,False,False,Analisar a produção artística como expressão cultural
+2025,LC,18,0.314302,2309422,725857,1154711,4,0.313039,0.315566,False,False,Compreender manifestações corporais e práticas esportivas
+2025,LC,19,0.375591,1154800,433732,1154711,3,0.374327,0.376854,False,False,Avaliar o papel da mídia na construção de realidades
+2025,LC,20,0.342248,2309422,790396,1154711,4,0.340985,0.343512,False,False,Analisar a função estética em produções culturais
+2025,LC,21,0.521111,1154711,601733,1154711,2,0.519847,0.522375,False,False,Compreender textos técnicos e científicos
+2025,LC,22,0.384615,2309422,888238,1154711,4,0.383351,0.385879,False,False,Reconhecer recursos de coesão e coerência textual
+2025,LC,23,0.454364,1154800,524700,1154711,3,0.4531,0.455628,False,False,Analisar aspectos da língua portuguesa em uso
+2025,LC,24,0.462426,2309422,1067936,1154711,5,0.461162,0.46369,False,False,Compreender processos de formação de palavras
+2025,LC,25,0.43552,1154419,502772,1154419,2,0.434256,0.436784,False,False,Avaliar a adequação linguística em diferentes contextos
+2025,LC,26,0.618798,2309625,1429191,1154711,4,0.617534,0.620062,False,False,Analisar produções culturais de diferentes épocas
+2025,LC,27,0.347696,1154711,401488,1154711,2,0.346432,0.34896,False,False,Compreender o papel da tecnologia na comunicação
+2025,LC,28,0.54888,1154800,633847,1154711,3,0.547616,0.550144,False,False,Reconhecer diferentes formas de organização textual
+2025,LC,29,0.208763,2309333,482103,1154711,3,0.207499,0.210027,False,False,Avaliar processos de criação artística e cultural
+2025,LC,30,0.444049,2309333,1025456,1154711,3,0.442785,0.445312,False,False,Compreender relações intertextuais e suas funções
+2025,MT,1,0.615916,1154906,711325,1154711,3,0.614652,0.61718,False,False,"Construir significados para números naturais, inteiros e racionais"
+2025,MT,2,0.218874,2309422,505473,1154711,4,0.21761,0.220138,False,False,Utilizar conhecimentos geométricos na resolução de problemas
+2025,MT,3,0.337716,2309227,779862,1154711,3,0.336452,0.338979,False,False,Selecionar estratégias de resolução de problemas
+2025,MT,4,0.47154,2309227,1088893,1154711,3,0.470276,0.472804,False,False,Analisar dados apresentados em gráficos e tabelas
+2025,MT,5,0.348349,1154906,402310,1154711,3,0.347085,0.349613,False,False,Avaliar propostas de intervenção usando conceitos matemáticos
+2025,MT,6,0.307085,2302057,706928,1154711,3,0.305821,0.30835,False,False,Interpretar informações em diferentes representações matemáticas
+2025,MT,7,0.189816,1154711,219183,1154711,2,0.188552,0.19108,False,False,Compreender o caráter aleatório de fenômenos naturais e sociais
+2025,MT,8,0.310794,2301862,715405,1154516,2,0.309529,0.312059,False,False,Resolver problemas envolvendo grandezas proporcionais
+2025,MT,9,0.251205,2309422,580138,1154711,4,0.249941,0.252469,False,False,Utilizar instrumentos de medida e escalas
+2025,MT,10,0.458083,1154711,528953,1154711,2,0.456819,0.459346,False,False,Analisar informações expressas em gráficos e tabelas
+2025,MT,11,0.304077,2309422,702242,1154711,4,0.302813,0.305341,False,False,Utilizar noções de proporcionalidade e semelhança
+2025,MT,12,0.381828,2309227,881728,1154711,3,0.380564,0.383092,False,False,Resolver problemas envolvendo equações e inequações
+2025,MT,13,0.237139,1162076,275573,1154711,4,0.235871,0.238406,False,False,Avaliar modelos matemáticos usados em contextos reais
+2025,MT,14,0.343307,1154906,396487,1154711,3,0.342043,0.344571,False,False,Analisar problemas envolvendo variação de grandezas
+2025,MT,15,0.166285,1154711,192011,1154711,2,0.165021,0.167549,False,False,Identificar regularidades e padrões matemáticos
+2025,MT,16,0.39749,2309422,917972,1154711,4,0.396226,0.398754,False,False,Utilizar conceitos de geometria analítica
+2025,MT,17,0.492035,1162076,571782,1154711,4,0.490767,0.493303,False,False,Compreender aplicações de razões trigonométricas
+2025,MT,18,0.20356,2309227,470066,1154711,3,0.202296,0.204824,False,False,Resolver problemas de contagem e probabilidade
+2025,MT,19,0.276661,2309422,638927,1154711,4,0.275397,0.277925,False,False,Avaliar propostas de tratamento de dados estatísticos
+2025,MT,20,0.648121,1154711,748392,1154711,2,0.646857,0.649384,False,False,Analisar problemas envolvendo funções matemáticas
+2025,MT,21,0.261538,195,51,195,1,0.164283,0.358794,False,True,Utilizar conceitos de geometria espacial
+2025,MT,22,0.19427,1154711,224326,1154711,2,0.193006,0.195534,False,False,Resolver problemas envolvendo sequências numéricas
+2025,MT,23,0.252603,1154906,291733,1154711,3,0.251339,0.253867,False,False,Analisar situações envolvendo matemática financeira
+2025,MT,24,0.389704,1154906,450071,1154711,3,0.38844,0.390968,False,False,Compreender aplicações de matrizes e determinantes
+2025,MT,25,0.442987,2309422,1023043,1154711,4,0.441723,0.44425,False,False,Resolver problemas usando sistemas de equações
+2025,MT,26,0.353667,1154906,408452,1154711,3,0.352403,0.354931,False,False,Analisar gráficos de funções
+2025,MT,27,0.456133,1154906,526791,1154711,3,0.454869,0.457397,False,False,Utilizar conceitos de geometria plana
+2025,MT,28,0.205393,2309422,474340,1154711,4,0.20413,0.206657,False,False,Resolver problemas de otimização
+2025,MT,29,0.216723,2309227,500462,1154711,3,0.215459,0.217987,False,False,Avaliar argumentos matemáticos e demonstrações
+2025,MT,30,0.249501,1154711,288101,1154711,2,0.248237,0.250764,False,False,Compreender aplicações de polinômios e suas propriedades

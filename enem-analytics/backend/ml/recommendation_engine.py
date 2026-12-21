@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 from dataclasses import dataclass
 
+from data.skill_evidence import comparable_national
 from data.year_resolver import (
     find_latest_enem_results_file,
     find_latest_skills_file,
@@ -100,7 +101,7 @@ class RecommendationEngine:
         if path is None or not path.exists():
             return {}
 
-        df = pd.read_csv(path)
+        df = comparable_national(pd.read_csv(path))
         averages = {}
         for _, row in df.iterrows():
             skill_code = f"{row['area']}_H{int(row['skill_num'])}"
