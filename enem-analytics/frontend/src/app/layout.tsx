@@ -46,6 +46,26 @@ export default function RootLayout({
         <Providers>
           <ClientLayout>{children}</ClientLayout>
         </Providers>
+        <script
+          dangerouslySetInnerHTML={{ __html: `
+            (function () {
+              if (location.hostname !== 'app.rankingenem.com' || document.getElementById('ga4-loader')) return;
+              const id = 'G-LJVLH86T9B';
+              window.dataLayer = window.dataLayer || [];
+              window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
+              window.gtag('consent', 'default', {
+                ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied'
+              });
+              window.gtag('js', new Date());
+              window.gtag('config', id, { allow_google_signals: false, allow_ad_personalization_signals: false });
+              const script = document.createElement('script');
+              script.id = 'ga4-loader';
+              script.async = true;
+              script.src = 'https://www.googletagmanager.com/gtag/js?id=' + id;
+              document.head.appendChild(script);
+            })();
+          ` }}
+        />
       </body>
     </html>
   );
