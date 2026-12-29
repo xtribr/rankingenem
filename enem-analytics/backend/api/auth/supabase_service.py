@@ -7,6 +7,8 @@ from typing import Optional
 
 from jose import JWTError, jwt
 
+from api.safe_logging import log_failure
+
 logger = logging.getLogger(__name__)
 
 # Supabase configuration
@@ -78,7 +80,7 @@ def verify_token(access_token: str) -> Optional[dict]:
             "user_metadata": user_response.user.user_metadata
         }
     except Exception as e:
-        logger.warning(f"Token verification failed: {e}")
+        log_failure(logger, "Falha ao verificar token", e)
         return None
 
 
@@ -87,7 +89,7 @@ def get_claims_from_token(access_token: str) -> dict:
     try:
         return jwt.get_unverified_claims(access_token)
     except JWTError as e:
-        logger.warning(f"Failed to decode access token claims: {e}")
+        log_failure(logger, "Falha ao decodificar claims do token", e)
         return {}
 
 
@@ -99,7 +101,7 @@ def get_auth_user_email(user_id: str) -> str:
         if user_response and getattr(user_response, "user", None):
             return user_response.user.email or ""
     except Exception as e:
-        logger.warning(f"Failed to fetch auth user email for {user_id}: {e}")
+        log_failure(logger, "Falha ao obter e-mail do usuário", e)
     return ""
 
 
@@ -155,7 +157,7 @@ def get_user_profile(user_id: str) -> Optional[UserProfile]:
             is_active=result.data.get("is_active", True)
         )
     except Exception as e:
-        logger.error(f"Failed to get profile for {user_id}: {e}")
+        log_failure(logger, "Falha ao obter perfil", e)
         return None
 
 
@@ -236,7 +238,7 @@ def create_profile(
             is_admin=result.data[0].get("is_admin", False)
         )
     except Exception as e:
-        logger.error(f"Failed to create profile: {e}")
+        log_failure(logger, "Falha ao criar perfil", e)
         return None
 
 
@@ -278,7 +280,7 @@ def _build_auth_email_map() -> dict:
                 logger.warning("_build_auth_email_map stopped at page 100; some emails unresolved")
                 break
     except Exception as e:  # noqa: BLE001 - email map is best-effort
-        logger.warning(f"Failed to build auth email map: {e}")
+        log_failure(logger, "Falha ao montar mapa de e-mails", e)
     return emails
 
 
@@ -352,10 +354,10 @@ def list_all_profiles(skip: int = 0, limit: Optional[int] = None) -> list[UserPr
                     )
                 )
             except Exception as exc:  # noqa: BLE001
-                logger.error("Skipping malformed profile row %s: %s", row.get("id"), exc)
+                log_failure(logger, "Falha ao processar linha de perfil", exc)
         return profiles
     except Exception as e:
-        logger.error(f"Failed to list profiles: {e}")
+        log_failure(logger, "Falha ao listar perfis", e)
         return []
 
 
@@ -396,7 +398,7 @@ def list_leads(limit: int = 1000) -> list[Lead]:
             for row in result.data
         ]
     except Exception as e:
-        logger.error(f"Failed to list leads: {e}")
+        log_failure(logger, "Falha ao listar leads", e)
         return []
 
 
@@ -428,5 +430,5 @@ def update_profile(user_id: str, **kwargs) -> Optional[UserProfile]:
 
         return get_user_profile(user_id)
     except Exception as e:
-        logger.error(f"Failed to update profile {user_id}: {e}")
+        log_failure(logger, "Falha ao atualizar perfil", e)
         return None

@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'next/navigation';
-import { api, API_BASE } from '@/lib/api';
+import { api } from '@/lib/api';
+import { buildApiUrlOrNull } from '@/lib/api-base';
 import { getNextEnemYear } from '@/lib/enem-cycle';
 import { formatTriScore } from '@/lib/utils';
 import Link from 'next/link';
@@ -594,19 +595,28 @@ export default function RoadmapPage() {
                           Score: {formatTriScore(areaData.predicted_score)} pts • {areaData.total_files} arquivos
                         </div>
                         <div className="space-y-1">
-                          {areaData.materials.slice(0, 3).map((mat, idx) => (
-                            <a
-                              key={idx}
-                              href={`${API_BASE}${mat.download_url}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="flex items-center gap-2 text-xs text-blue-600 hover:text-blue-800"
-                            >
-                              <FileText className="h-3 w-3" />
-                              <span className="truncate">{mat.filename}</span>
-                              <span className="text-[10px] text-slate-400">({mat.format})</span>
-                            </a>
-                          ))}
+                          {areaData.materials.slice(0, 3).map((mat, idx) => {
+                            const materialUrl = buildApiUrlOrNull(mat.download_url);
+                            return materialUrl ? (
+                              <a
+                                key={idx}
+                                href={materialUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex items-center gap-2 text-xs text-blue-600 hover:text-blue-800"
+                              >
+                                <FileText className="h-3 w-3" />
+                                <span className="truncate">{mat.filename}</span>
+                                <span className="text-[10px] text-slate-400">({mat.format})</span>
+                              </a>
+                            ) : (
+                              <div key={idx} className="flex items-center gap-2 text-xs text-slate-500">
+                                <FileText className="h-3 w-3" />
+                                <span className="truncate">{mat.filename}</span>
+                                <span className="text-[10px] text-slate-400">({mat.format})</span>
+                              </div>
+                            );
+                          })}
                           {areaData.materials.length > 3 && (
                             <p className="text-[10px] text-slate-400">
                               +{areaData.materials.length - 3} mais arquivos

@@ -52,3 +52,8 @@ Thumbs.db
 .agents/
 .codex/
 .claude/worktrees/
+
+# Configurações locais e temporários de agentes
+.claude/settings.local.json*
+.claude/*.tmp.*
+.claude/skills/hostinger/SKILL.md

@@ -6,11 +6,11 @@ import {
   SESSION_EXPIRED_MESSAGE,
 } from './auth-profile';
 
-const REAL_PROFILE = {
-  id: 'perfil-xtri',
-  email: 'teste@xtri.online',
-  codigo_inep: '31350664',
-  nome_escola: 'Colégio Bernoulli',
+const SYNTHETIC_PROFILE = {
+  id: '00000000-0000-4000-8000-000000000001',
+  email: 'perfil@example.invalid',
+  codigo_inep: '00000001',
+  nome_escola: 'Escola Sintética de Testes',
   is_admin: false,
   is_active: true,
 };
@@ -30,10 +30,10 @@ afterEach(() => {
 
 describe('fetchValidatedProfile', () => {
   it('retorna somente o perfil validado pelo backend', async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(response(200, REAL_PROFILE));
+    const fetchImpl = vi.fn().mockResolvedValue(response(200, SYNTHETIC_PROFILE));
 
     await expect(fetchValidatedProfile('token', { apiBase: API_BASE, fetchImpl })).resolves.toEqual(
-      REAL_PROFILE,
+      SYNTHETIC_PROFILE,
     );
     expect(fetchImpl).toHaveBeenCalledOnce();
   });
@@ -60,7 +60,7 @@ describe('fetchValidatedProfile', () => {
 
   it('rejeita perfil inativo mesmo se a resposta for 200', async () => {
     const fetchImpl = vi.fn().mockResolvedValue(
-      response(200, { ...REAL_PROFILE, is_active: false }),
+      response(200, { ...SYNTHETIC_PROFILE, is_active: false }),
     );
 
     await expect(fetchValidatedProfile('token', { apiBase: API_BASE, fetchImpl })).rejects.toMatchObject({
@@ -105,7 +105,7 @@ describe('fetchValidatedProfile', () => {
   it('recupera quando uma nova tentativa recebe o perfil válido', async () => {
     const fetchImpl = vi.fn()
       .mockResolvedValueOnce(response(503))
-      .mockResolvedValueOnce(response(200, REAL_PROFILE));
+      .mockResolvedValueOnce(response(200, SYNTHETIC_PROFILE));
 
     await expect(
       fetchValidatedProfile('token', {
@@ -113,7 +113,7 @@ describe('fetchValidatedProfile', () => {
         fetchImpl,
         timeoutsMs: [100, 100],
       }),
-    ).resolves.toEqual(REAL_PROFILE);
+    ).resolves.toEqual(SYNTHETIC_PROFILE);
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 });

@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 
 import { isProfileValidationError } from './auth-profile';
-import { supabase, getUserFromSession, signIn, signOut } from './supabase';
+import { getSupabaseClient, getUserFromSession, signIn, signOut } from './supabase';
 import type { User } from './supabase';
 
 export interface AuthError {
@@ -116,7 +116,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let mounted = true;
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+    const configured = getSupabaseClient();
+
+    if (!configured) {
+      sessionRef.current = null;
+      setSession(null);
+      setUser(null);
+      setIsInitializing(false);
+      setIsValidatingProfile(false);
+      setAuthError({
+        kind: 'unavailable',
+        message: 'Serviço de autenticação indisponível.',
+      });
+      return;
+    }
+
+    const { data: { subscription } } = configured.auth.onAuthStateChange(
       (event, newSession) => {
         if (!mounted) return;
         sessionRef.current = newSession;

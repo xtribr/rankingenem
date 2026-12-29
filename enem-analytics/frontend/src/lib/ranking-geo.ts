@@ -1,4 +1,5 @@
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+import { getApiBase } from './api-base';
+
 const REVALIDATE_SECONDS = 86_400;
 const PAGE_SIZE = 200;
 const MAX_PAGES = 20;
@@ -125,7 +126,8 @@ export function formatScore(value: number | null | undefined): string {
 }
 
 async function getJson<T>(path: string): Promise<T> {
-  const response = await fetch(`${API_BASE}${path}`, { next: { revalidate: REVALIDATE_SECONDS } });
+  const base = getApiBase();
+  const response = await fetch(`${base}${path}`, { next: { revalidate: REVALIDATE_SECONDS } });
   if (!response.ok) throw new Error(`Ranking request failed (${response.status}): ${path}`);
   return response.json() as Promise<T>;
 }

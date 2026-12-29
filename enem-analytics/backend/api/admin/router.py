@@ -1,10 +1,14 @@
 """Admin routes for user management - Supabase version"""
+import logging
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, EmailStr
 
 from api.auth.supabase_dependencies import get_current_admin, UserProfile
 from api.auth.supabase_service import get_supabase, get_user_profile, list_all_profiles, list_leads, update_profile
+from api.safe_logging import log_failure
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/admin", tags=["Admin"])
 
@@ -130,46 +134,74 @@ async def create_user(
                 "nome_escola": user_data.nome_escola
             }
         })
-
-        if not auth_response.user:
+    except Exception as exc:
+        if "already registered" in str(exc).lower():
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Erro ao criar usuário"
-            )
+                detail="Email já cadastrado"
+            ) from None
+        log_failure(logger, "Falha ao criar usuário no Auth", exc)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Não foi possível criar o usuário.",
+        ) from None
 
-        user_id = auth_response.user.id
+    user = auth_response.user
 
-        # Create profile
-        profile_result = supabase.table("profiles").insert({
+    if not user or not user.id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Erro ao criar usuário",
+        )
+
+    user_id = user.id
+
+    # Create profile
+    try:
+        result = supabase.table("profiles").insert({
             "id": user_id,
             "codigo_inep": user_data.codigo_inep,
             "nome_escola": user_data.nome_escola,
             "is_admin": user_data.is_admin
         }).execute()
 
-        created_profile = get_user_profile(user_id)
-        if created_profile:
-            return {
-                "id": created_profile.id,
-                "codigo_inep": created_profile.codigo_inep,
-                "nome_escola": created_profile.nome_escola,
-                "email": created_profile.email,
-                "is_admin": created_profile.is_admin,
-                "is_active": created_profile.is_active,
-            }
+        if not result.data:
+            raise RuntimeError("Perfil não confirmado")
 
-        return {"id": user_id, "email": user_data.email}
+    except Exception as original:
+        log_failure(logger, "Falha ao inserir perfil", original)
 
-    except Exception as e:
-        if "already registered" in str(e).lower():
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Email já cadastrado"
+        try:
+            supabase.auth.admin.delete_user(user_id)
+        except Exception as rollback_error:
+            log_failure(
+                logger,
+                "Falha ao compensar criação no Auth",
+                rollback_error,
             )
+
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=str(e)
-        )
+            detail="Não foi possível criar o usuário.",
+        ) from None
+
+    try:
+        created_profile = get_user_profile(user_id)
+    except Exception as exc:
+        log_failure(logger, "Falha ao ler perfil criado", exc)
+        created_profile = None
+
+    if created_profile:
+        return {
+            "id": created_profile.id,
+            "codigo_inep": created_profile.codigo_inep,
+            "nome_escola": created_profile.nome_escola,
+            "email": created_profile.email,
+            "is_admin": created_profile.is_admin,
+            "is_active": created_profile.is_active,
+        }
+
+    return {"id": user_id, "email": user_data.email}
 
 
 @router.put("/users/{user_id}")
@@ -191,11 +223,12 @@ async def update_user_endpoint(
                 user_id,
                 {"password": user_data.password}
             )
-        except Exception as e:
+        except Exception as exc:
+            log_failure(logger, "Falha ao atualizar senha", exc)
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Erro ao atualizar senha: {str(e)}"
-            )
+                detail="Não foi possível atualizar a senha.",
+            ) from None
 
     # Update profile fields
     updated = update_profile(

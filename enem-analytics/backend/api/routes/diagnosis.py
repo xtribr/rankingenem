@@ -3,6 +3,8 @@ Diagnosis API endpoints for ENEM Analytics
 Skill gap analysis and priority recommendations
 """
 
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Path as PathParam
 from pydantic import BaseModel
 from typing import Dict, List, Optional, Any
@@ -13,6 +15,9 @@ from api.observed_skills import enrich_diagnosis
 from starlette.concurrency import run_in_threadpool
 from api.auth.authorization import get_authorized_school_user
 from api.auth.supabase_dependencies import UserProfile, get_current_admin
+from api.safe_logging import log_failure
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/diagnosis", tags=["diagnosis"])
 
@@ -119,12 +124,12 @@ async def compare_schools(
         return comparison
     except HTTPException:
         raise
-    except Exception as e:
-        print(f"Error comparing schools {codigo_inep_1} vs {codigo_inep_2}: {e}")
+    except Exception as exc:
+        log_failure(logger, "Falha ao comparar escolas", exc)
         raise HTTPException(
             status_code=500,
-            detail=f"Error comparing schools: {str(e)}"
-        )
+            detail="Não foi possível comparar as escolas.",
+        ) from None
 
 
 @router.get("/{codigo_inep}/improvement-potential")
