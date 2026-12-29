@@ -27,6 +27,7 @@ def clusters_env(monkeypatch):
 
     monkeypatch.setattr(clusters, "_clustering_model", None)
     monkeypatch.setattr(clusters, "_model_lock", threading.Lock())
+    monkeypatch.setattr(clusters, "_train_lock", threading.Lock())
     return clusters, UserProfile
 
 
@@ -274,6 +275,86 @@ def test_modelo_anterior_disponivel_durante_treino(clusters_env, monkeypatch):
         thread.join(timeout=5)
 
     assert clusters._clustering_model is not previous
+
+
+def test_treino_explicito_nao_segura_lock_de_leitura(clusters_env, monkeypatch):
+    clusters, _UserProfile = clusters_env
+    previous = SimpleNamespace(n_clusters=8, model_dir="modelos-teste")
+    clusters._clustering_model = previous
+    started = threading.Event()
+    release = threading.Event()
+
+    def train(_self):
+        started.set()
+        assert release.wait(timeout=5)
+        return {"n_samples": 3}
+
+    monkeypatch.setattr(clusters, "SchoolClusteringModel", _fake_class(train_fn=train))
+    thread = threading.Thread(target=clusters._train_and_publish)
+    thread.start()
+    try:
+        assert started.wait(timeout=5)
+        assert clusters._model_lock.acquire(blocking=False) is True
+        clusters._model_lock.release()
+        assert clusters.get_clustering_model() is previous
+    finally:
+        release.set()
+        thread.join(timeout=5)
+
+    assert clusters._clustering_model is not previous
+
+
+def test_treino_explicito_aguarda_lock_de_leitura_sem_falso_409(
+    clusters_env, monkeypatch
+):
+    clusters, _UserProfile = clusters_env
+    previous = SimpleNamespace(n_clusters=8, model_dir="modelos-teste")
+    clusters._clustering_model = previous
+
+    attempt = threading.Event()
+
+    class SignalingLock:
+        def __init__(self):
+            self._inner = threading.Lock()
+
+        def __enter__(self):
+            attempt.set()
+            self._inner.acquire()
+            return self
+
+        def __exit__(self, *_exc):
+            self._inner.release()
+
+        def acquire(self, *args, **kwargs):
+            return self._inner.acquire(*args, **kwargs)
+
+        def release(self):
+            self._inner.release()
+
+    lock = SignalingLock()
+    lock.acquire()
+    monkeypatch.setattr(clusters, "_model_lock", lock)
+    monkeypatch.setattr(clusters, "SchoolClusteringModel", _fake_class())
+
+    results = []
+
+    def run():
+        try:
+            results.append(("ok", clusters._train_and_publish()))
+        except Exception as exc:  # pragma: no cover - diagnóstico
+            results.append(("error", exc))
+
+    thread = threading.Thread(target=run)
+    thread.start()
+    try:
+        assert attempt.wait(timeout=5)
+    finally:
+        lock.release()
+        thread.join(timeout=5)
+
+    assert results and results[0][0] == "ok"
+    assert clusters._clustering_model is not previous
+    assert clusters._clustering_model.train_calls == 1
 
 
 def test_inicializacao_lazy_concorrente_publica_unica_instancia(clusters_env, monkeypatch):

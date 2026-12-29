@@ -22,6 +22,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/clusters", tags=["clusters"])
 
 _model_lock = threading.Lock()
+_train_lock = threading.Lock()
 _clustering_model = None
 
 
@@ -52,29 +53,31 @@ def get_clustering_model() -> SchoolClusteringModel:
 def _train_and_publish() -> dict:
     global _clustering_model
 
-    if not _model_lock.acquire(blocking=False):
+    if not _train_lock.acquire(blocking=False):
         raise TrainingInProgress()
 
     try:
-        existing = _clustering_model
-        if existing is not None:
-            candidate = SchoolClusteringModel(
-                n_clusters=existing.n_clusters,
-                model_dir=existing.model_dir,
-            )
-        else:
-            candidate = SchoolClusteringModel()
+        with _model_lock:
+            existing = _clustering_model
+            if existing is not None:
+                candidate = SchoolClusteringModel(
+                    n_clusters=existing.n_clusters,
+                    model_dir=existing.model_dir,
+                )
+            else:
+                candidate = SchoolClusteringModel()
 
         result = candidate.train()
 
         if "error" in result:
             raise RuntimeError("Treino indisponível")
 
-        _clustering_model = candidate
+        with _model_lock:
+            _clustering_model = candidate
         return result
 
     finally:
-        _model_lock.release()
+        _train_lock.release()
 
 
 @router.get("/personas")

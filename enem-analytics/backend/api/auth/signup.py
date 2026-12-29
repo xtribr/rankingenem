@@ -11,6 +11,7 @@ import html
 import logging
 import os
 import time
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, status
 from fastapi.responses import RedirectResponse
@@ -65,6 +66,36 @@ def _get_confirm_secret() -> str:
             detail="Serviço de confirmação indisponível.",
         )
     return secret
+
+
+def _public_api_base_url() -> str:
+    raw = os.getenv("PUBLIC_API_URL", "").strip()
+    if not raw:
+        return "https://api.rankingenem.com"
+
+    try:
+        parts = urlsplit(raw)
+    except ValueError:
+        valid = False
+    else:
+        valid = (
+            parts.scheme in {"http", "https"}
+            and bool(parts.netloc)
+            and bool(parts.hostname)
+            and parts.username is None
+            and parts.password is None
+            and not parts.query
+            and not parts.fragment
+            and "?" not in raw
+            and "#" not in raw
+        )
+
+    if not valid:
+        raise HTTPException(
+            status_code=503,
+            detail="Serviço de cadastro indisponível.",
+        )
+    return raw.rstrip("/")
 
 
 def _email_domain_ok(email: str) -> bool:
@@ -190,13 +221,14 @@ async def signup(
             detail="É necessário aceitar os Termos de Uso.",
         )
 
+    secret = _get_confirm_secret()
+    api_base = _public_api_base_url()
+
     if _signup_limiter.is_limited(client_ip(request)):
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Muitas tentativas. Tente novamente mais tarde.",
         )
-
-    secret = _get_confirm_secret()
 
     try:
         domain_ok = await asyncio.wait_for(
@@ -301,7 +333,7 @@ async def signup(
 
     # Welcome email (não-bloqueante).
     token = _make_confirm_token(user_id, secret)
-    confirm_url = f"{str(request.base_url).rstrip('/')}/api/auth/confirm?token={token}"
+    confirm_url = f"{api_base}/api/auth/confirm?token={token}"
     background_tasks.add_task(
         _deliver_welcome,
         str(payload.email),

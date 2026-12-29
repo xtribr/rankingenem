@@ -45,6 +45,15 @@ def _atomic_joblib_dump(payload: dict, target: Path) -> None:
         os.replace(temporary, target)
         temporary = None
 
+        try:
+            dir_fd = os.open(target.parent, os.O_RDONLY)
+            try:
+                os.fsync(dir_fd)
+            finally:
+                os.close(dir_fd)
+        except OSError:
+            pass
+
     finally:
         if temporary is not None:
             try:

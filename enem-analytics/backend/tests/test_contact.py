@@ -182,6 +182,21 @@ def test_servico_ausente_503(contact_env, monkeypatch):
     assert sent == []
 
 
+def test_servico_ausente_503_nao_consome_cota(contact_env, monkeypatch):
+    client, contact, sent = contact_env
+    monkeypatch.delenv("RESEND_API_KEY", raising=False)
+
+    for _ in range(6):
+        resp = client.post("/api/contact", json=BASE)
+        assert resp.status_code == 503
+
+    assert sent == []
+    monkeypatch.setenv("RESEND_API_KEY", "re_synthetic_key")
+    ok = client.post("/api/contact", json=BASE)
+    assert ok.status_code == 200
+    assert len(sent) == 1
+
+
 def test_email_unavailable_503(contact_env, monkeypatch):
     client, contact, _ = contact_env
 

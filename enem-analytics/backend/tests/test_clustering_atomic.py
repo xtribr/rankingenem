@@ -68,6 +68,61 @@ def test_falha_os_replace_preserva_destino(tmp_path, monkeypatch):
     assert _temp_files(tmp_path) == []
 
 
+def test_replace_seguido_de_fsync_do_diretorio(tmp_path, monkeypatch):
+    target = tmp_path / "clustering_model.joblib"
+    original_open = os.open
+    original_fsync = os.fsync
+    opened = []
+    synced = []
+
+    def spy_open(path, flags, *args, **kwargs):
+        fd = original_open(path, flags, *args, **kwargs)
+        opened.append((Path(path), flags, fd))
+        return fd
+
+    def spy_fsync(fd):
+        synced.append(fd)
+        return original_fsync(fd)
+
+    monkeypatch.setattr(module.os, "open", spy_open)
+    monkeypatch.setattr(module.os, "fsync", spy_fsync)
+
+    module._atomic_joblib_dump({"ok": True}, target)
+
+    dir_calls = [entry for entry in opened if entry[0] == target.parent]
+    assert dir_calls, "diretório do destino deveria ser aberto para fsync"
+    dir_path, flags, dir_fd = dir_calls[-1]
+    assert flags == os.O_RDONLY
+    assert dir_fd in synced
+    assert joblib.load(target) == {"ok": True}
+
+
+def test_falha_fsync_diretorio_e_ignorada(tmp_path, monkeypatch):
+    target = tmp_path / "clustering_model.joblib"
+    original_open = os.open
+    original_fsync = os.fsync
+    dir_fds = []
+
+    def spy_open(path, flags, *args, **kwargs):
+        fd = original_open(path, flags, *args, **kwargs)
+        if Path(path) == target.parent:
+            dir_fds.append(fd)
+        return fd
+
+    def spy_fsync(fd):
+        if fd in dir_fds:
+            raise OSError("fsync do diretório falhou")
+        return original_fsync(fd)
+
+    monkeypatch.setattr(module.os, "open", spy_open)
+    monkeypatch.setattr(module.os, "fsync", spy_fsync)
+
+    module._atomic_joblib_dump({"ok": True}, target)
+
+    assert joblib.load(target) == {"ok": True}
+    assert _temp_files(tmp_path) == []
+
+
 def test_temporario_mesmo_diretorio_e_stream_fechado_antes_do_replace(tmp_path, monkeypatch):
     target = tmp_path / "sub" / "clustering_model.joblib"
     target.parent.mkdir()

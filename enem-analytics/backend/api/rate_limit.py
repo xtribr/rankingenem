@@ -1,16 +1,81 @@
 """Limitador de taxa por processo com janela móvel."""
 
 from collections import OrderedDict, deque
+import ipaddress
+import os
 import threading
 import time
 
 from fastapi import Request
 
+_DEFAULT_TRUSTED_PROXY_CIDRS = (
+    "10.0.0.0/8",
+    "172.16.0.0/12",
+    "192.168.0.0/16",
+    "fc00::/7",
+)
+
+
+def _trusted_proxy_networks() -> tuple:
+    raw = os.getenv("TRUSTED_PROXY_CIDRS")
+    if raw is None or not raw.strip():
+        entries = _DEFAULT_TRUSTED_PROXY_CIDRS
+    else:
+        value = raw.strip()
+        if value.lower() == "none":
+            return ()
+        entries = tuple(part.strip() for part in value.split(",") if part.strip())
+
+    networks = []
+    for entry in entries:
+        try:
+            networks.append(ipaddress.ip_network(entry, strict=False))
+        except ValueError:
+            continue
+    return tuple(networks)
+
+
+def _is_trusted_proxy(address, networks: tuple) -> bool:
+    return any(
+        address.version == network.version and address in network
+        for network in networks
+    )
+
 
 def client_ip(request: Request) -> str:
     if request.client is None:
         return "unknown"
-    return request.client.host or "unknown"
+
+    peer = (request.client.host or "").strip()
+    if not peer:
+        return "unknown"
+
+    try:
+        peer_addr = ipaddress.ip_address(peer)
+    except ValueError:
+        return peer
+
+    networks = _trusted_proxy_networks()
+    if not _is_trusted_proxy(peer_addr, networks):
+        return str(peer_addr)
+
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if not forwarded.strip():
+        return str(peer_addr)
+
+    for item in reversed(forwarded.split(",")):
+        candidate = item.strip()
+        if not candidate:
+            return str(peer_addr)
+        try:
+            hop_addr = ipaddress.ip_address(candidate)
+        except ValueError:
+            return str(peer_addr)
+        if _is_trusted_proxy(hop_addr, networks):
+            continue
+        return str(hop_addr)
+
+    return str(peer_addr)
 
 
 class SlidingWindowLimiter:

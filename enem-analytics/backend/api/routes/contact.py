@@ -63,16 +63,16 @@ class ContactForm(BaseModel):
 @router.post("")
 async def send_contact(form: ContactForm, request: Request):
     """Send contact form via email"""
-    if _contact_limiter.is_limited(client_ip(request)):
-        raise HTTPException(
-            status_code=429,
-            detail="Muitas tentativas. Tente novamente mais tarde.",
-        )
-
     if not os.getenv("RESEND_API_KEY", "").strip():
         raise HTTPException(
             status_code=503,
             detail="Serviço de contato indisponível.",
+        )
+
+    if _contact_limiter.is_limited(client_ip(request)):
+        raise HTTPException(
+            status_code=429,
+            detail="Muitas tentativas. Tente novamente mais tarde.",
         )
 
     nome = html.escape(form.nome)

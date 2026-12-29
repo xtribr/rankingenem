@@ -195,6 +195,113 @@ def test_signup_sucesso_mantem_email_nao_verificado(signup_ctx, monkeypatch):
     assert set(claims) == {"sub", "purpose", "iat", "exp"}
 
 
+def test_signup_ignora_host_header_no_link_de_confirmacao(signup_ctx, monkeypatch):
+    client, signup_module, _ = signup_ctx
+    fake = FakeSupabase()
+    monkeypatch.setattr(signup_module, "get_supabase", lambda: fake)
+    monkeypatch.delenv("PUBLIC_API_URL", raising=False)
+    captured = {}
+    monkeypatch.setattr(
+        signup_module,
+        "_send_welcome_email",
+        lambda email, nome, url: captured.update(url=url),
+    )
+
+    resp = client.post(
+        "/api/auth/signup",
+        json=VALID,
+        headers={"Host": "evil.example"},
+    )
+
+    assert resp.status_code == 201
+    assert "evil.example" not in captured["url"]
+    assert captured["url"].startswith(
+        "https://api.rankingenem.com/api/auth/confirm?token="
+    )
+
+
+def test_signup_usa_public_api_url_configurada(signup_ctx, monkeypatch):
+    client, signup_module, _ = signup_ctx
+    fake = FakeSupabase()
+    monkeypatch.setattr(signup_module, "get_supabase", lambda: fake)
+    monkeypatch.setenv("PUBLIC_API_URL", "https://api.staging.example/")
+    captured = {}
+    monkeypatch.setattr(
+        signup_module,
+        "_send_welcome_email",
+        lambda email, nome, url: captured.update(url=url),
+    )
+
+    resp = client.post(
+        "/api/auth/signup",
+        json=VALID,
+        headers={"Host": "evil.example"},
+    )
+
+    assert resp.status_code == 201
+    assert "evil.example" not in captured["url"]
+    assert captured["url"].startswith(
+        "https://api.staging.example/api/auth/confirm?token="
+    )
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "not-a-url",
+        "ftp://api.example",
+        "https://user:pass@api.example",
+        "https://api.example?x=1",
+        "https://api.example#frag",
+        "https:///sem-host",
+    ],
+)
+def test_signup_public_api_url_invalida_503(signup_ctx, monkeypatch, value):
+    client, signup_module, _ = signup_ctx
+    fake = FakeSupabase()
+    monkeypatch.setattr(signup_module, "get_supabase", lambda: fake)
+    monkeypatch.setenv("PUBLIC_API_URL", value)
+
+    resp = client.post("/api/auth/signup", json=VALID)
+
+    assert resp.status_code == 503
+    assert resp.json()["detail"] == "Serviço de cadastro indisponível."
+    assert fake.created is None
+    assert fake.inserts == []
+
+
+def test_signup_sem_segredo_503_nao_consome_cota(signup_ctx, monkeypatch):
+    client, signup_module, _ = signup_ctx
+    fake = FakeSupabase()
+    monkeypatch.setattr(signup_module, "get_supabase", lambda: fake)
+    monkeypatch.delenv("SUPABASE_SERVICE_KEY", raising=False)
+
+    for _ in range(6):
+        resp = client.post("/api/auth/signup", json=VALID)
+        assert resp.status_code == 503
+
+    assert fake.created is None
+    monkeypatch.setenv("SUPABASE_SERVICE_KEY", secrets.token_urlsafe(48))
+    resp = client.post("/api/auth/signup", json=VALID)
+    assert resp.status_code == 201
+
+
+def test_signup_public_api_url_invalida_503_nao_consome_cota(signup_ctx, monkeypatch):
+    client, signup_module, _ = signup_ctx
+    fake = FakeSupabase()
+    monkeypatch.setattr(signup_module, "get_supabase", lambda: fake)
+    monkeypatch.setenv("PUBLIC_API_URL", "ftp://invalido")
+
+    for _ in range(6):
+        resp = client.post("/api/auth/signup", json=VALID)
+        assert resp.status_code == 503
+
+    assert fake.created is None
+    monkeypatch.delenv("PUBLIC_API_URL", raising=False)
+    resp = client.post("/api/auth/signup", json=VALID)
+    assert resp.status_code == 201
+
+
 def test_confirm_sem_segredo_503(signup_ctx, monkeypatch):
     client, signup_module, _ = signup_ctx
     fake = FakeSupabase()

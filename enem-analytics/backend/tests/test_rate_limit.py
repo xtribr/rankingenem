@@ -49,6 +49,70 @@ def test_headers_de_proxy_nao_alteram_identidade():
     assert client_ip(request) == "203.0.113.10"
 
 
+def _xff_request(peer, xff):
+    return _request(
+        client=(peer, 1234),
+        headers=[(b"x-forwarded-for", xff.encode())],
+    )
+
+
+def test_ip_publico_direto_ignora_xff_forjado(monkeypatch):
+    monkeypatch.delenv("TRUSTED_PROXY_CIDRS", raising=False)
+    assert client_ip(_xff_request("203.0.113.10", "1.2.3.4")) == "203.0.113.10"
+
+
+def test_testclient_e_loopback_ignoram_xff_forjado(monkeypatch):
+    monkeypatch.delenv("TRUSTED_PROXY_CIDRS", raising=False)
+    assert client_ip(_xff_request("testclient", "1.2.3.4")) == "testclient"
+    assert client_ip(_xff_request("127.0.0.1", "1.2.3.4")) == "127.0.0.1"
+
+
+def test_proxy_docker_resiste_a_spoofing_a_esquerda(monkeypatch):
+    monkeypatch.delenv("TRUSTED_PROXY_CIDRS", raising=False)
+    request = _xff_request("172.18.0.2", "1.2.3.4, 203.0.113.9")
+    assert client_ip(request) == "203.0.113.9"
+
+
+def test_clientes_reais_atras_do_proxy_tem_buckets_separados(monkeypatch):
+    monkeypatch.delenv("TRUSTED_PROXY_CIDRS", raising=False)
+    limiter = SlidingWindowLimiter(limit=1, window_seconds=60, clock=FakeClock())
+    first = client_ip(_xff_request("172.18.0.2", "203.0.113.9"))
+    second = client_ip(_xff_request("172.18.0.2", "203.0.113.10"))
+
+    assert first == "203.0.113.9"
+    assert second == "203.0.113.10"
+    assert limiter.is_limited(first) is False
+    assert limiter.is_limited(first) is True
+    assert limiter.is_limited(second) is False
+
+
+def test_proxies_internos_encadeados_pulam_hops_confiaveis(monkeypatch):
+    monkeypatch.delenv("TRUSTED_PROXY_CIDRS", raising=False)
+    request = _xff_request("172.18.0.2", "1.2.3.4, 203.0.113.9, 10.0.0.5")
+    assert client_ip(request) == "203.0.113.9"
+
+
+def test_trusted_proxy_cidrs_none_desabilita_confianca(monkeypatch):
+    monkeypatch.setenv("TRUSTED_PROXY_CIDRS", "none")
+    request = _xff_request("172.18.0.2", "203.0.113.9")
+    assert client_ip(request) == "172.18.0.2"
+
+
+def test_trusted_proxy_cidrs_restrita_confia_so_na_rede_configurada(monkeypatch):
+    monkeypatch.setenv("TRUSTED_PROXY_CIDRS", "172.18.0.2/32")
+    trusted = _xff_request("172.18.0.2", "203.0.113.9")
+    untrusted = _xff_request("172.18.0.3", "203.0.113.9")
+
+    assert client_ip(trusted) == "203.0.113.9"
+    assert client_ip(untrusted) == "172.18.0.3"
+
+
+def test_xff_malformado_a_direita_falha_fechado(monkeypatch):
+    monkeypatch.delenv("TRUSTED_PROXY_CIDRS", raising=False)
+    request = _xff_request("172.18.0.2", "not-an-ip")
+    assert client_ip(request) == "172.18.0.2"
+
+
 def test_clientes_distintos_tem_janelas_independentes():
     limiter = SlidingWindowLimiter(limit=2, window_seconds=60, clock=FakeClock())
     assert limiter.is_limited("a") is False
