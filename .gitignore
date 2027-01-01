@@ -49,6 +49,7 @@ Thumbs.db
 .playwright-mcp/
 
 # Per-user agent state (not part of the project)
-.agents/
+**/.agents/*
+!/.agents/skills/
 .codex/
 .claude/worktrees/
