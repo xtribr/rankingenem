@@ -1,4 +1,4 @@
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+import { getApiBase } from './api-base';
 
 export interface PublicSchoolSeoSummary {
   codigo_inep: string;
@@ -29,7 +29,8 @@ export interface SchoolSeoIndexResponse {
 export async function getPublicSchoolSeoSummary(
   codigoInep: string,
 ): Promise<PublicSchoolSeoSummary | null> {
-  const response = await fetch(`${API_BASE}/api/schools/${encodeURIComponent(codigoInep)}/summary`, {
+  const base = getApiBase();
+  const response = await fetch(`${base}/api/schools/${encodeURIComponent(codigoInep)}/summary`, {
     next: { revalidate: 86_400 },
   });
 
@@ -39,7 +40,8 @@ export async function getPublicSchoolSeoSummary(
 }
 
 export async function getSchoolSeoIndex(offset = 0, limit = 5000): Promise<SchoolSeoIndexResponse> {
-  const response = await fetch(`${API_BASE}/api/schools/seo-index?offset=${offset}&limit=${limit}`, {
+  const base = getApiBase();
+  const response = await fetch(`${base}/api/schools/seo-index?offset=${offset}&limit=${limit}`, {
     next: { revalidate: 86_400 },
   });
 

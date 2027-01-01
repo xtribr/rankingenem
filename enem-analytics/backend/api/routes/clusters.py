@@ -3,6 +3,10 @@ Clustering API endpoints for ENEM Analytics
 School personas and similar schools
 """
 
+import asyncio
+import logging
+import threading
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from typing import Optional
 
@@ -11,24 +15,69 @@ from ml.clustering_model import SchoolClusteringModel
 from data.year_resolver import get_latest_year_from_df, get_previous_year_from_df
 from api.auth.authorization import get_authorized_school_user
 from api.auth.supabase_dependencies import UserProfile, get_current_admin
+from api.safe_logging import log_failure
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/clusters", tags=["clusters"])
 
-# Initialize model (lazy loading)
+_model_lock = threading.Lock()
+_train_lock = threading.Lock()
 _clustering_model = None
+
+
+class TrainingInProgress(Exception):
+    pass
 
 
 def get_clustering_model() -> SchoolClusteringModel:
     """Get or create clustering model instance"""
     global _clustering_model
-    if _clustering_model is None:
-        _clustering_model = SchoolClusteringModel()
-        if not _clustering_model.load_model():
-            # Train if not available
-            print("Training clustering model...")
-            result = _clustering_model.train()
-            print(f"Trained with {result.get('n_samples', 0)} samples")
-    return _clustering_model
+    if _clustering_model is not None:
+        return _clustering_model
+
+    with _model_lock:
+        if _clustering_model is not None:
+            return _clustering_model
+
+        candidate = SchoolClusteringModel()
+        if not candidate.load_model():
+            result = candidate.train()
+            if "error" in result:
+                raise RuntimeError("Treino indisponível")
+
+        _clustering_model = candidate
+        return _clustering_model
+
+
+def _train_and_publish() -> dict:
+    global _clustering_model
+
+    if not _train_lock.acquire(blocking=False):
+        raise TrainingInProgress()
+
+    try:
+        with _model_lock:
+            existing = _clustering_model
+            if existing is not None:
+                candidate = SchoolClusteringModel(
+                    n_clusters=existing.n_clusters,
+                    model_dir=existing.model_dir,
+                )
+            else:
+                candidate = SchoolClusteringModel()
+
+        result = candidate.train()
+
+        if "error" in result:
+            raise RuntimeError("Treino indisponível")
+
+        with _model_lock:
+            _clustering_model = candidate
+        return result
+
+    finally:
+        _train_lock.release()
 
 
 @router.get("/personas")
@@ -41,7 +90,7 @@ async def get_all_personas(
     Returns:
         List of cluster personas with descriptions
     """
-    model = get_clustering_model()
+    model = await asyncio.to_thread(get_clustering_model)
     return {
         'personas': model.get_cluster_summary()
     }
@@ -57,13 +106,19 @@ async def train_model(
     Returns:
         Training metrics
     """
-    model = get_clustering_model()
-    result = model.train()
-
-    if 'error' in result:
-        raise HTTPException(status_code=500, detail=result['error'])
-
-    return result
+    try:
+        return await asyncio.to_thread(_train_and_publish)
+    except TrainingInProgress:
+        raise HTTPException(
+            status_code=409,
+            detail="Já existe um treinamento em andamento.",
+        ) from None
+    except Exception as exc:
+        log_failure(logger, "Falha no treino de clusters", exc)
+        raise HTTPException(
+            status_code=500,
+            detail="Não foi possível treinar o modelo.",
+        ) from None
 
 
 @router.get("/{codigo_inep}/cluster")
@@ -80,7 +135,7 @@ async def get_school_cluster(
     Returns:
         Cluster information including persona and scores
     """
-    model = get_clustering_model()
+    model = await asyncio.to_thread(get_clustering_model)
 
     result = model.predict_cluster(codigo_inep)
 
@@ -108,7 +163,7 @@ async def get_similar_schools(
     Returns:
         List of similar schools sorted by similarity
     """
-    model = get_clustering_model()
+    model = await asyncio.to_thread(get_clustering_model)
 
     # First get the school's cluster
     school_cluster = model.predict_cluster(codigo_inep)
@@ -146,7 +201,7 @@ async def get_similar_improved_schools(
     Returns:
         List of similar schools that improved
     """
-    model = get_clustering_model()
+    model = await asyncio.to_thread(get_clustering_model)
 
     # Get school's cluster first
     school_cluster = model.predict_cluster(codigo_inep)
@@ -173,7 +228,7 @@ async def get_cluster_stats(
     Returns:
         Cluster distribution and statistics
     """
-    model = get_clustering_model()
+    model = await asyncio.to_thread(get_clustering_model)
 
     if model.df is None:
         model.df = model._load_data()

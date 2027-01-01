@@ -6,24 +6,28 @@ boas-vindas (confirmação) é NÃO-bloqueante. Higiene: honeypot, e-mails
 descartáveis, MX (se dnspython instalado) e rate-limit por IP.
 """
 
+import asyncio
+import html
 import logging
 import os
 import time
-from typing import Dict, List
+from urllib.parse import urlsplit
 
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, status
 from fastapi.responses import RedirectResponse
 from jose import JWTError, jwt
 from pydantic import BaseModel, EmailStr, Field
 
+from ..email_service import send_email
+from ..rate_limit import SlidingWindowLimiter, client_ip
+from ..safe_logging import log_failure
 from .supabase_service import get_supabase
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/auth", tags=["Cadastro"])
 
-# Segredo para assinar o token de confirmação de e-mail (server-side).
-CONFIRM_SECRET = os.getenv("SUPABASE_SERVICE_KEY", "dev-secret")
+_CONFIRM_TTL_SECONDS = 24 * 60 * 60
 
 # E-mails descartáveis (lista curta; ampliável).
 DISPOSABLE_DOMAINS = {
@@ -39,10 +43,7 @@ try:  # pragma: no cover - depende do ambiente
 except Exception:  # noqa: BLE001
     _dns_resolver = None
 
-# Rate-limit simples em memória, por IP (reseta no restart do processo).
-_RATE_WINDOW_SEC = 3600
-_RATE_MAX = 5
-_signup_hits: Dict[str, List[float]] = {}
+_signup_limiter = SlidingWindowLimiter(limit=5, window_seconds=3600)
 
 
 class SignupRequest(BaseModel):
@@ -57,22 +58,44 @@ class SignupRequest(BaseModel):
     website: str = ""  # honeypot — deve chegar vazio
 
 
-def _client_ip(request: Request) -> str:
-    fwd = request.headers.get("x-forwarded-for")
-    if fwd:
-        return fwd.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
+def _get_confirm_secret() -> str:
+    secret = os.getenv("SUPABASE_SERVICE_KEY", "").strip()
+    if not secret:
+        raise HTTPException(
+            status_code=503,
+            detail="Serviço de confirmação indisponível.",
+        )
+    return secret
 
 
-def _rate_limited(ip: str) -> bool:
-    now = time.time()
-    hits = [t for t in _signup_hits.get(ip, []) if now - t < _RATE_WINDOW_SEC]
-    if len(hits) >= _RATE_MAX:
-        _signup_hits[ip] = hits
-        return True
-    hits.append(now)
-    _signup_hits[ip] = hits
-    return False
+def _public_api_base_url() -> str:
+    raw = os.getenv("PUBLIC_API_URL", "").strip()
+    if not raw:
+        return "https://api.rankingenem.com"
+
+    try:
+        parts = urlsplit(raw)
+    except ValueError:
+        valid = False
+    else:
+        valid = (
+            parts.scheme in {"http", "https"}
+            and bool(parts.netloc)
+            and bool(parts.hostname)
+            and parts.username is None
+            and parts.password is None
+            and not parts.query
+            and not parts.fragment
+            and "?" not in raw
+            and "#" not in raw
+        )
+
+    if not valid:
+        raise HTTPException(
+            status_code=503,
+            detail="Serviço de cadastro indisponível.",
+        )
+    return raw.rstrip("/")
 
 
 def _email_domain_ok(email: str) -> bool:
@@ -81,49 +104,112 @@ def _email_domain_ok(email: str) -> bool:
         return False
     if _dns_resolver is not None:
         try:
-            answers = _dns_resolver.resolve(domain, "MX")
+            answers = _dns_resolver.resolve(
+                domain,
+                "MX",
+                lifetime=3.0,
+            )
             return len(answers) > 0
         except Exception:  # noqa: BLE001 - domínio sem MX / inexistente
             return False
     return True
 
 
-def _make_confirm_token(user_id: str) -> str:
+def _make_confirm_token(user_id: str, secret: str) -> str:
+    now = int(time.time())
     return jwt.encode(
-        {"sub": user_id, "purpose": "email_confirm"}, CONFIRM_SECRET, algorithm="HS256"
+        {
+            "sub": user_id,
+            "purpose": "email_confirm",
+            "iat": now,
+            "exp": now + _CONFIRM_TTL_SECONDS,
+        },
+        secret,
+        algorithm="HS256",
     )
 
 
-def _send_welcome_email(email: str, nome_escola: str, confirm_url: str) -> None:
-    """Envia o e-mail de boas-vindas via Resend. NÃO-bloqueante."""
-    api_key = os.getenv("RESEND_API_KEY")
-    if not api_key:
-        logger.info("RESEND_API_KEY ausente — pulando welcome email (acesso já liberado).")
-        return
+def _decode_confirm_token(token: str, secret: str) -> str:
     try:
-        import resend
-
-        resend.api_key = api_key
-        resend.Emails.send(
-            {
-                "from": "X-TRI Escolas <contato@xtri.online>",
-                "to": [email],
-                "subject": "Bem-vindo ao Ranking ENEM XTRI",
-                "html": (
-                    f"<p>Olá! O acesso da <strong>{nome_escola}</strong> ao Ranking ENEM XTRI "
-                    f"já está ativo.</p>"
-                    f"<p>Para confirmar seu e-mail, clique aqui: "
-                    f"<a href=\"{confirm_url}\">confirmar e-mail</a>.</p>"
-                    f"<p>Se você não solicitou este cadastro, ignore esta mensagem.</p>"
-                ),
-            }
+        claims = jwt.decode(
+            token,
+            secret,
+            algorithms=["HS256"],
+            options={
+                "require_exp": True,
+                "verify_exp": True,
+                "require_sub": True,
+            },
         )
-    except Exception as exc:  # noqa: BLE001 - e-mail nunca bloqueia o cadastro
-        logger.warning(f"Falha ao enviar welcome email para {email}: {exc}")
+
+        subject = claims.get("sub")
+        expiration = claims.get("exp")
+
+        if (
+            claims.get("purpose") != "email_confirm"
+            or not isinstance(subject, str)
+            or not subject.strip()
+            or type(expiration) is not int
+            or expiration <= int(time.time())
+        ):
+            raise ValueError()
+
+        return subject
+
+    except (JWTError, ValueError, TypeError, OverflowError):
+        raise HTTPException(
+            status_code=400,
+            detail="Token inválido ou expirado.",
+        ) from None
+
+
+def _send_welcome_email(email: str, nome_escola: str, confirm_url: str) -> None:
+    """Envia o e-mail de boas-vindas via serviço de e-mail."""
+    safe_school = html.escape(nome_escola, quote=True)
+    safe_url = html.escape(confirm_url, quote=True)
+    params = {
+        "from": "X-TRI Escolas <contato@xtri.online>",
+        "to": [email],
+        "subject": "Bem-vindo ao Ranking ENEM XTRI",
+        "html": (
+            f"<p>Olá! O acesso da <strong>{safe_school}</strong> ao Ranking ENEM XTRI "
+            f"já está ativo.</p>"
+            f"<p>Para confirmar seu e-mail, clique aqui: "
+            f"<a href=\"{safe_url}\">confirmar e-mail</a>.</p>"
+            f"<p>Se você não solicitou este cadastro, ignore esta mensagem.</p>"
+        ),
+    }
+    send_email(params)
+
+
+async def _deliver_welcome(
+    email: str,
+    nome_escola: str,
+    confirm_url: str,
+) -> None:
+    try:
+        await asyncio.wait_for(
+            asyncio.to_thread(
+                _send_welcome_email,
+                email,
+                nome_escola,
+                confirm_url,
+            ),
+            timeout=12.0,
+        )
+    except Exception:
+        logger.exception(
+            "Falha no envio da confirmação.",
+            exc_info=False,
+        )
 
 
 @router.post("/signup", status_code=status.HTTP_201_CREATED)
-async def signup(payload: SignupRequest, request: Request):
+async def signup(
+    payload: SignupRequest,
+    request: Request,
+    background_tasks: BackgroundTasks,
+):
     """Cadastro self-service — cria a conta e libera acesso imediato (modelo A)."""
     # Honeypot anti-bot
     if payload.website:
@@ -135,13 +221,24 @@ async def signup(payload: SignupRequest, request: Request):
             detail="É necessário aceitar os Termos de Uso.",
         )
 
-    if _rate_limited(_client_ip(request)):
+    secret = _get_confirm_secret()
+    api_base = _public_api_base_url()
+
+    if _signup_limiter.is_limited(client_ip(request)):
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Muitas tentativas. Tente novamente mais tarde.",
         )
 
-    if not _email_domain_ok(str(payload.email)):
+    try:
+        domain_ok = await asyncio.wait_for(
+            asyncio.to_thread(_email_domain_ok, str(payload.email)),
+            timeout=4.0,
+        )
+    except asyncio.TimeoutError:
+        domain_ok = False
+
+    if not domain_ok:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Use um e-mail válido e não descartável.",
@@ -171,7 +268,7 @@ async def signup(payload: SignupRequest, request: Request):
             supabase.table("profiles").delete().eq("id", prev["id"]).execute()
             supabase.auth.admin.delete_user(prev["id"])
         except Exception as exc:  # noqa: BLE001 - melhor-esforço; segue o cadastro
-            logger.warning(f"Falha ao limpar cadastro inativo {prev['id']}: {exc}")
+            log_failure(logger, "Falha ao limpar cadastro inativo", exc)
 
     # Cria usuário no Supabase Auth (acesso imediato → email_confirm=True).
     # NÃO gravamos is_admin no user_metadata (is_admin vem só da tabela profiles).
@@ -193,11 +290,11 @@ async def signup(payload: SignupRequest, request: Request):
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Este e-mail já está cadastrado. Faça login.",
             )
-        logger.error(f"Erro ao criar usuário no Supabase Auth: {exc}")
+        log_failure(logger, "Falha ao criar usuário no Supabase Auth", exc)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Erro ao criar a conta.",
-        )
+        ) from None
 
     if not auth_response.user:
         raise HTTPException(
@@ -224,7 +321,7 @@ async def signup(payload: SignupRequest, request: Request):
             }
         ).execute()
     except Exception as exc:  # noqa: BLE001
-        logger.error(f"Erro ao criar perfil (rollback do auth user {user_id}): {exc}")
+        log_failure(logger, "Falha ao criar perfil", exc)
         try:
             supabase.auth.admin.delete_user(user_id)
         except Exception:  # noqa: BLE001
@@ -232,12 +329,17 @@ async def signup(payload: SignupRequest, request: Request):
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Erro ao criar o perfil da escola.",
-        )
+        ) from None
 
     # Welcome email (não-bloqueante).
-    token = _make_confirm_token(user_id)
-    confirm_url = f"{str(request.base_url).rstrip('/')}/api/auth/confirm?token={token}"
-    _send_welcome_email(str(payload.email), payload.nome_escola, confirm_url)
+    token = _make_confirm_token(user_id, secret)
+    confirm_url = f"{api_base}/api/auth/confirm?token={token}"
+    background_tasks.add_task(
+        _deliver_welcome,
+        str(payload.email),
+        payload.nome_escola,
+        confirm_url,
+    )
 
     return {"success": True, "codigo_inep": payload.codigo_inep, "email": str(payload.email)}
 
@@ -245,26 +347,19 @@ async def signup(payload: SignupRequest, request: Request):
 @router.get("/confirm")
 async def confirm_email(token: str):
     """Confirma o e-mail (flag não-bloqueante) e redireciona para a vitrine."""
-    try:
-        claims = jwt.decode(token, CONFIRM_SECRET, algorithms=["HS256"])
-    except JWTError:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="Token inválido ou expirado."
-        )
-
-    if claims.get("purpose") != "email_confirm" or not claims.get("sub"):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Token inválido.")
+    secret = _get_confirm_secret()
+    subject = _decode_confirm_token(token, secret)
 
     try:
         supabase = get_supabase()
         supabase.table("profiles").update({"email_verified": True}).eq(
-            "id", claims["sub"]
+            "id", subject
         ).execute()
     except Exception as exc:  # noqa: BLE001
-        logger.error(f"Erro ao confirmar e-mail: {exc}")
+        log_failure(logger, "Falha ao confirmar e-mail", exc)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Erro ao confirmar e-mail."
-        )
+        ) from None
 
     frontend = os.getenv("FRONTEND_PUBLIC_URL", "https://rankingenem.com")
     return RedirectResponse(url=f"{frontend}/?email_confirmado=1")

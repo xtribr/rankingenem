@@ -21,6 +21,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from api.auth.authorization import get_authorized_school_user
 from api.auth.supabase_dependencies import UserProfile, get_current_admin
+from api.safe_logging import log_failure
 
 logger = logging.getLogger(__name__)
 
@@ -281,8 +282,12 @@ async def get_school_concept_analysis(
     try:
         model = ENEMPredictionModel()
         predictions = model.predict_all_scores(codigo_inep)
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Prediction error: {str(e)}")
+    except Exception as exc:
+        log_failure(logger, "Falha ao gerar análise GLiNER", exc)
+        raise HTTPException(
+            status_code=500,
+            detail="Não foi possível gerar a análise.",
+        ) from None
 
     df = get_gliner_data()
 
@@ -851,8 +856,12 @@ async def get_skill_concept_mapping(
 
         predictions = model.predict_all_scores(codigo_inep)
         diagnosis = diagnosis_engine.diagnose(codigo_inep)
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error: {str(e)}")
+    except Exception as exc:
+        log_failure(logger, "Falha ao gerar análise GLiNER", exc)
+        raise HTTPException(
+            status_code=500,
+            detail="Não foi possível gerar a análise.",
+        ) from None
 
     df = get_gliner_data()
 
@@ -977,8 +986,12 @@ async def get_study_focus(
 
         predictions = model.predict_all_scores(codigo_inep)
         diagnosis = diagnosis_engine.diagnose(codigo_inep)
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error: {str(e)}")
+    except Exception as exc:
+        log_failure(logger, "Falha ao gerar análise GLiNER", exc)
+        raise HTTPException(
+            status_code=500,
+            detail="Não foi possível gerar a análise.",
+        ) from None
 
     df = get_gliner_data()
 

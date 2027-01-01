@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, Check, Search, ShieldCheck } from 'lucide-react';
 import { api } from '@/lib/api';
-import { supabase } from '@/lib/supabase';
+import { normalizeSchoolQuery } from '@/lib/signup-school';
+import { requireSupabaseClient, signIn } from '@/lib/supabase';
 
 type Step = 'escola' | 'conta' | 'pronto';
 
@@ -26,14 +27,42 @@ const CARGOS = [
 ];
 
 export default function CadastroPage() {
+  return (
+    <Suspense fallback={<p>Carregando cadastro…</p>}>
+      <CadastroFromSearch />
+    </Suspense>
+  );
+}
+
+function CadastroFromSearch() {
+  const params = useSearchParams();
+  const initialQuery = normalizeSchoolQuery(
+    params.get('escola'),
+  );
+
+  return (
+    <CadastroForm
+      key={initialQuery}
+      initialQuery={initialQuery}
+    />
+  );
+}
+
+function CadastroForm({
+  initialQuery,
+}: {
+  initialQuery: string;
+}) {
   const router = useRouter();
   const [step, setStep] = useState<Step>('escola');
 
   // Passo 1 — escola
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery);
   const [results, setResults] = useState<SchoolResult[]>([]);
   const [selected, setSelected] = useState<SchoolResult | null>(null);
-  const [searching, setSearching] = useState(false);
+  const [searching, setSearching] = useState(
+    initialQuery.length >= 2,
+  );
 
   // Passo 2 — conta
   const [nomeContato, setNomeContato] = useState('');
@@ -106,6 +135,13 @@ export default function CadastroPage() {
       setError('A senha deve ter no mínimo 6 caracteres.');
       return;
     }
+    try {
+      requireSupabaseClient();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Serviço de autenticação indisponível.');
+      return;
+    }
+
     setLoading(true);
     try {
       await api.signup({
@@ -121,8 +157,13 @@ export default function CadastroPage() {
       });
 
       // Modelo A: acesso na hora — autentica logo após criar a conta.
-      const { error: signErr } = await supabase.auth.signInWithPassword({ email, password: senha });
-      if (signErr) {
+      try {
+        const { session: signedInSession } = await signIn(email, senha);
+        if (!signedInSession) {
+          router.push('/login');
+          return;
+        }
+      } catch {
         // Conta criada, mas o login automático falhou — manda para o login.
         router.push('/login');
         return;

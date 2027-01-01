@@ -1,8 +1,6 @@
 import type { Skill, SkillReport } from './skill-evidence';
-import { supabase } from './supabase';
-
-// API URL from environment variable (Fly.io backend - updated)
-export const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+import { getApiBase } from './api-base';
+import { getSupabaseClient, signOut } from './supabase';
 
 // User type for admin APIs
 export interface User {
@@ -617,11 +615,14 @@ export interface SchoolHistory {
 
 // Helper to get session with retry - handles Supabase cold start
 async function getSessionWithRetry(maxAttempts = 2): Promise<string | null> {
+  const configured = getSupabaseClient();
+  if (!configured) return null;
+
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
       const timeoutMs = attempt === 1 ? 8000 : 5000; // Longer first attempt for cold start
 
-      const sessionPromise = supabase.auth.getSession();
+      const sessionPromise = configured.auth.getSession();
       const timeoutPromise = new Promise<never>((_, reject) =>
         setTimeout(() => reject(new Error('Session timeout')), timeoutMs)
       );
@@ -653,13 +654,17 @@ async function fetchAPI<T>(endpoint: string, options?: RequestInit): Promise<T> 
   };
 
   try {
-    const response = await fetch(`${API_BASE}${endpoint}`, {
+    const response = await fetch(`${getApiBase()}${endpoint}`, {
       ...options,
       headers,
     });
 
     if (response.status === 401) {
-      await supabase.auth.signOut();
+      try {
+        await signOut();
+      } catch {
+        // A sessão local ainda é invalidada abaixo mesmo se o logout remoto falhar.
+      }
       if (typeof window !== 'undefined') {
         window.location.href = '/login';
       }
@@ -699,7 +704,7 @@ async function fetchAPI<T>(endpoint: string, options?: RequestInit): Promise<T> 
  */
 async function fetchPublicAPI<T>(endpoint: string, options?: RequestInit): Promise<T> {
   try {
-    const response = await fetch(`${API_BASE}${endpoint}`, options);
+    const response = await fetch(`${getApiBase()}${endpoint}`, options);
 
     if (!response.ok) {
       let errorMessage = `Erro: ${response.status}`;
@@ -734,14 +739,18 @@ async function downloadAuthenticatedFile(endpoint: string): Promise<void> {
     throw new Error('Não foi possível obter sessão. Tente recarregar a página.');
   }
 
-  const response = await fetch(`${API_BASE}${endpoint}`, {
+  const response = await fetch(`${getApiBase()}${endpoint}`, {
     headers: {
       Authorization: `Bearer ${token}`,
     },
   });
 
   if (response.status === 401) {
-    await supabase.auth.signOut();
+    try {
+      await signOut();
+    } catch {
+      // A sessão local ainda é invalidada abaixo mesmo se o logout remoto falhar.
+    }
     if (typeof window !== 'undefined') {
       window.location.href = '/login';
     }
@@ -1276,7 +1285,7 @@ export const api = {
 
   // Export improvement plan as CSV
   getExportPlanUrl: (codigo_inep: string) =>
-    `${API_BASE}/api/tri-lists/export/plano/${codigo_inep}`,
+    `${getApiBase()}/api/tri-lists/export/plano/${codigo_inep}`,
 
   downloadExportPlan: (codigo_inep: string) =>
     downloadAuthenticatedFile(`/api/tri-lists/export/plano/${codigo_inep}`),

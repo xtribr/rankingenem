@@ -9,32 +9,29 @@ import pandas as pd
 from pathlib import Path
 from datetime import datetime
 
-# Supabase configuration
-SUPABASE_URL = os.getenv("SUPABASE_URL", "https://rqzxcturezryjbwsptld.supabase.co")
-SUPABASE_SERVICE_KEY = os.getenv("SUPABASE_SERVICE_KEY")
-
-if not SUPABASE_SERVICE_KEY:
-    # Try to load from .env file
-    env_path = Path(__file__).parent.parent / ".env"
-    if env_path.exists():
-        with open(env_path) as f:
-            for line in f:
-                if line.startswith("SUPABASE_SERVICE_KEY="):
-                    SUPABASE_SERVICE_KEY = line.split("=", 1)[1].strip().strip('"\'')
-                    break
-
-if not SUPABASE_SERVICE_KEY:
-    print("ERROR: SUPABASE_SERVICE_KEY not found in environment or .env file")
-    exit(1)
-
 # Data file
 DATA_PATH = Path(__file__).parent.parent / "data" / "school_skills_2024.json"
 
 
 def get_supabase_client():
     """Initialize Supabase client"""
+    from dotenv import load_dotenv
     from supabase import create_client
-    return create_client(SUPABASE_URL, SUPABASE_SERVICE_KEY)
+
+    load_dotenv(
+        Path(__file__).resolve().parents[1] / ".env",
+        override=False,
+    )
+
+    url = os.getenv("SUPABASE_URL", "").strip()
+    key = os.getenv("SUPABASE_SERVICE_KEY", "").strip()
+
+    if not url or not key:
+        raise RuntimeError(
+            "SUPABASE_URL e SUPABASE_SERVICE_KEY são obrigatórios."
+        )
+
+    return create_client(url, key)
 
 
 def create_table_sql():
@@ -146,9 +143,9 @@ def upload_data():
             uploaded += len(batch)
             pct = (i + len(batch)) / total * 100
             print(f"   ✓ Batch {i // batch_size + 1}: {uploaded:,}/{total:,} ({pct:.1f}%)")
-        except Exception as e:
+        except Exception:
             errors += 1
-            print(f"   ❌ Batch {i // batch_size + 1} failed: {e}")
+            print(f"   ❌ Batch {i // batch_size + 1} failed: erro de envio")
 
     print("\n" + "=" * 60)
     print("UPLOAD CONCLUÍDO")

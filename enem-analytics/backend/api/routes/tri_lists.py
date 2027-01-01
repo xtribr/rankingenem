@@ -3,6 +3,8 @@ TRI Lists API - Study materials by TRI score range
 Provides content recommendations based on predicted scores
 """
 
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
 from typing import Optional, List
@@ -12,6 +14,9 @@ import os
 
 from api.auth.authorization import get_authorized_school_user
 from api.auth.supabase_dependencies import UserProfile, get_current_admin
+from api.safe_logging import log_failure
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/tri-lists", tags=["tri-lists"])
 
@@ -212,8 +217,14 @@ async def get_recommended_content(
 
         if 'error' in predictions:
             raise HTTPException(status_code=404, detail=predictions['error'])
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Prediction error: {str(e)}")
+    except HTTPException:
+        raise
+    except Exception as exc:
+        log_failure(logger, "Falha ao consultar materiais TRI", exc)
+        raise HTTPException(
+            status_code=500,
+            detail="Não foi possível consultar os materiais.",
+        ) from None
 
     # Try to use GLiNER-enriched data if available
     df = get_tri_content_gliner()
@@ -409,8 +420,14 @@ async def get_school_materials(
 
         if 'error' in predictions:
             raise HTTPException(status_code=404, detail=predictions['error'])
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Prediction error: {str(e)}")
+    except HTTPException:
+        raise
+    except Exception as exc:
+        log_failure(logger, "Falha ao consultar materiais TRI", exc)
+        raise HTTPException(
+            status_code=500,
+            detail="Não foi possível consultar os materiais.",
+        ) from None
 
     # Get all materials
     listas_dir = DADOS_DIR / "Listas TRI"
@@ -526,8 +543,14 @@ async def export_improvement_plan(
         rec_engine = RecommendationEngine()
         roadmap = rec_engine.generate_roadmap(codigo_inep)
 
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error generating plan: {str(e)}")
+    except HTTPException:
+        raise
+    except Exception as exc:
+        log_failure(logger, "Falha ao gerar plano de melhoria", exc)
+        raise HTTPException(
+            status_code=500,
+            detail="Não foi possível gerar o plano.",
+        ) from None
 
     # Get TRI content for recommendations
     df = get_tri_content()

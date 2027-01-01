@@ -5,6 +5,7 @@ honeypot, aceite de termos, e-mail descartável, escola duplicada e o caminho fe
 (perfil criado com is_admin=False e origem='cadastro_publico').
 """
 
+import secrets
 import sys
 from types import SimpleNamespace
 
@@ -116,10 +117,11 @@ def ctx(monkeypatch):
     import api.main as main_module
     import api.auth.signup as signup_module
 
+    monkeypatch.setenv("SUPABASE_SERVICE_KEY", secrets.token_urlsafe(48))
     monkeypatch.setattr(main_module, "init_supabase", lambda: None)
     monkeypatch.setattr(signup_module, "_dns_resolver", None)  # pula checagem de MX (sem rede)
     monkeypatch.setattr(signup_module, "_send_welcome_email", lambda *a, **k: None)
-    signup_module._signup_hits.clear()
+    signup_module._signup_limiter.clear()
 
     return TestClient(main_module.app), signup_module, monkeypatch
 

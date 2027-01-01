@@ -2,6 +2,8 @@
 Prediction API endpoints for ENEM Analytics
 """
 
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Path as PathParam
 from pydantic import BaseModel, Field
 from typing import Dict, List, Optional, Any
@@ -10,6 +12,9 @@ from pathlib import Path
 from ml.prediction_model import ENEMPredictionModel
 from api.auth.authorization import get_authorized_school_user
 from api.auth.supabase_dependencies import UserProfile, get_current_admin
+from api.safe_logging import log_failure
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/predictions", tags=["predictions"])
 
@@ -177,8 +182,8 @@ async def get_top_potential_improvers(
             })
         except (ValueError, IndexError, KeyError):
             continue
-        except Exception as e:
-            print(f"Unexpected error predicting {codigo_inep}: {e}")
+        except Exception as exc:
+            log_failure(logger, "Falha inesperada ao prever escola", exc)
             continue
 
     # Sort by improvement potential
@@ -208,8 +213,11 @@ async def get_prediction_comparison(
 
     try:
         predictions = model.predict_all_scores(codigo_inep)
-    except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+    except ValueError:
+        raise HTTPException(
+            status_code=404,
+            detail="Escola não encontrada ou com dados insuficientes.",
+        ) from None
 
     # Get historical data
     model._ensure_preprocessor()
@@ -323,9 +331,9 @@ async def get_tri_based_prediction_analysis(
         predictions = model.predict_all_scores(codigo_inep)
     except ValueError:
         predictions = {'scores': {}, 'error': 'Dados insuficientes para prediction'}
-    except Exception as e:
-        print(f"Prediction error for {codigo_inep}: {e}")
-        predictions = {'scores': {}, 'error': str(e)}
+    except Exception as exc:
+        log_failure(logger, "Falha ao gerar previsões TRI", exc)
+        predictions = {'scores': {}, 'error': 'Dados insuficientes para prediction'}
 
     # Build area analysis
     area_analysis = []
@@ -838,10 +846,17 @@ async def predict_single_score(
 
     try:
         result = model.predict(codigo_inep, target_col)
-    except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Prediction error: {str(e)}")
+    except ValueError:
+        raise HTTPException(
+            status_code=404,
+            detail="Escola não encontrada ou com dados insuficientes.",
+        ) from None
+    except Exception as exc:
+        log_failure(logger, "Falha ao gerar previsão", exc)
+        raise HTTPException(
+            status_code=500,
+            detail="Não foi possível gerar a previsão.",
+        ) from None
 
     return SinglePrediction(
         codigo_inep=codigo_inep,
@@ -889,10 +904,17 @@ async def predict_school_scores(
 
     try:
         result = model.predict_all_scores(codigo_inep)
-    except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Prediction error: {str(e)}")
+    except ValueError:
+        raise HTTPException(
+            status_code=404,
+            detail="Escola não encontrada ou com dados insuficientes.",
+        ) from None
+    except Exception as exc:
+        log_failure(logger, "Falha ao gerar previsão", exc)
+        raise HTTPException(
+            status_code=500,
+            detail="Não foi possível gerar a previsão.",
+        ) from None
 
     if 'error' in result:
         raise HTTPException(status_code=422, detail=result['error'])

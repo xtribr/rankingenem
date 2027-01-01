@@ -3,11 +3,16 @@ Clustering model for ENEM school personas
 Groups schools by their TRI score profiles
 """
 
-import pandas as pd
-import numpy as np
+import logging
+import os
+import tempfile
+from copy import deepcopy
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
+
 import joblib
+import numpy as np
+import pandas as pd
 from sklearn.cluster import KMeans
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import silhouette_score
@@ -17,6 +22,47 @@ from data.year_resolver import (
     get_latest_year_from_df,
     get_previous_year_from_df,
 )
+
+logger = logging.getLogger(__name__)
+
+
+def _atomic_joblib_dump(payload: dict, target: Path) -> None:
+    temporary = None
+
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb",
+            dir=target.parent,
+            prefix=f".{target.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as stream:
+            temporary = Path(stream.name)
+            joblib.dump(payload, stream)
+            stream.flush()
+            os.fsync(stream.fileno())
+
+        os.replace(temporary, target)
+        temporary = None
+
+        try:
+            dir_fd = os.open(target.parent, os.O_RDONLY)
+            try:
+                os.fsync(dir_fd)
+            finally:
+                os.close(dir_fd)
+        except OSError:
+            pass
+
+    finally:
+        if temporary is not None:
+            try:
+                temporary.unlink(missing_ok=True)
+            except OSError as cleanup_error:
+                logger.warning(
+                    "Falha ao remover temporário do modelo [%s]",
+                    type(cleanup_error).__name__,
+                )
 
 
 class SchoolClusteringModel:
@@ -71,6 +117,8 @@ class SchoolClusteringModel:
             model_dir = Path(__file__).parent.parent / "models"
         self.model_dir = Path(model_dir)
         self.model_dir.mkdir(exist_ok=True)
+
+        self.PERSONA_DESCRIPTIONS = deepcopy(type(self).PERSONA_DESCRIPTIONS)
 
         self.n_clusters = n_clusters
         self.model = None
@@ -158,14 +206,17 @@ class SchoolClusteringModel:
 
         # Save model
         model_path = self.model_dir / "clustering_model.joblib"
-        joblib.dump({
-            'model': self.model,
-            'scaler': self.scaler,
-            'cluster_centers': self.cluster_centers,
-            'n_clusters': self.n_clusters,
-            'feature_cols': self.feature_cols,
-            'personas': self.PERSONA_DESCRIPTIONS
-        }, model_path)
+        _atomic_joblib_dump(
+            {
+                "model": self.model,
+                "scaler": self.scaler,
+                "cluster_centers": self.cluster_centers,
+                "n_clusters": self.n_clusters,
+                "feature_cols": self.feature_cols,
+                "personas": self.PERSONA_DESCRIPTIONS,
+            },
+            model_path,
+        )
 
         return {
             'year': training_year,
