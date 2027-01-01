@@ -23,6 +23,11 @@ import { formatNumber, formatRanking, formatTriScore } from '@/lib/utils';
 import { StatCardSkeleton, TableRowSkeleton } from '@/components/ui/skeleton';
 import { RangeSlider } from '@/components/ui/RangeSlider';
 import BrazilChoropleth from '@/components/vitrine/BrazilChoropleth';
+import {
+  AppDownloadCard,
+  RANKING_APP_ANDROID_URL,
+  RANKING_APP_IOS_URL,
+} from '@/components/vitrine/AppDownloadCard';
 
 const UF_OPTIONS = [
   '', 'AC', 'AL', 'AM', 'AP', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MG', 'MS',
@@ -185,6 +190,7 @@ export default function Vitrine() {
                 <ChevronRight className="h-4 w-4" />
               </a>
             </div>
+            <AppDownloadCard variant="hero" />
           </div>
 
           <div className="flex flex-col gap-3">
@@ -311,6 +317,9 @@ export default function Vitrine() {
             </>
           )}
         </section>
+
+        {/* APP OFICIAL */}
+        <AppDownloadCard variant="banner" />
 
         {/* RANKING */}
         <section id="ranking" className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
@@ -458,7 +467,9 @@ export default function Vitrine() {
         Dados: Inep/MEC — Microdados ENEM · <Link href="/cadastro" className="text-[#28B7ED] hover:underline">Cadastre-se</Link> ·{' '}
         <Link href="/termos-de-uso" className="text-[#28B7ED] hover:underline">Termos de Uso</Link> ·{' '}
         <Link href="/politica-de-privacidade" className="text-[#28B7ED] hover:underline">Política de Privacidade</Link> ·{' '}
-        <Link href="/politica-de-compliance-ia" className="text-[#28B7ED] hover:underline">Compliance IA</Link> · © 2026 XTRI Educação
+        <Link href="/politica-de-compliance-ia" className="text-[#28B7ED] hover:underline">Compliance IA</Link> ·{' '}
+        <a href={RANKING_APP_IOS_URL} target="_blank" rel="noopener noreferrer" className="text-[#28B7ED] hover:underline">App iOS</a> ·{' '}
+        <a href={RANKING_APP_ANDROID_URL} target="_blank" rel="noopener noreferrer" className="text-[#28B7ED] hover:underline">App Android</a> · © 2026 XTRI Educação
       </footer>
     </div>
   );
